@@ -1,6 +1,9 @@
 import { fetchJson, HttpError } from "./http";
 
 const API = "https://api.tvmaze.com";
+export function fetchTvmazeShow(id: number): Promise<TvmazeShow> {
+  return fetchJson<TvmazeShow>(`${API}/shows/${id}`, { headers: apiHeaders });
+}
 const apiHeaders = {
   Accept: "application/json",
   "User-Agent": "Watchlist/0.1 (self-hosted media tracker)",

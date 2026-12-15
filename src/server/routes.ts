@@ -15,6 +15,9 @@ import {
 } from "./repository";
 import { getPrivateSettings, getPublicSettings, setSetting } from "./settings";
 import { isSyncing, startSync } from "./sync";
+import { titleDetails, recordExternalWatched } from "./details";
+import { serviceJson, testIntegrations, syncArrStatus } from "./integrations";
+import { importNetflix, listNetflixHistory, netflixSummary } from "./netflix";
 
 export const api = Router();
 
@@ -24,6 +27,39 @@ api.get("/auth/status", (request, response) => {
 api.post("/auth/login", login);
 api.post("/auth/logout", logout);
 api.use(requireAuth);
+
+api.get("/integrations", async (_request, response, next) => {
+  try { response.json(await testIntegrations()); } catch (error) { next(error); }
+});
+api.post("/integrations/refresh", async (_request, response, next) => {
+  try { response.json(await syncArrStatus()); } catch (error) { next(error); }
+});
+api.get("/history/netflix", (_request, response) => response.json({ ...netflixSummary(), entries: listNetflixHistory() }));
+api.post("/history/netflix", (request, response, next) => {
+  try {
+    if (typeof request.body.csv !== "string") return response.status(400).json({ error: "CSV text required" });
+    response.json(importNetflix(request.body.csv));
+  } catch (error) { next(error); }
+});
+api.get("/details/:kind/:id", async (request, response, next) => {
+  try {
+    if (!["series", "movie"].includes(request.params.kind) || !/^\d+$/.test(request.params.id)) return response.status(400).json({error: "Invalid title"});
+    response.json(await titleDetails(request.params.kind as "series" | "movie", Number(request.params.id), request.query.library === "1"));
+  } catch (error) { next(error); }
+});
+api.post("/requests", async (request, response, next) => {
+  try {
+    const parsed = z.object({ mediaType: z.enum(["tv", "movie"]), mediaId: z.number().int().positive(), seasons: z.array(z.number().int().positive()).optional() }).safeParse(request.body);
+    if (!parsed.success || (parsed.data.mediaType === "tv" && !parsed.data.seasons?.length)) return response.status(400).json({error: "Choose at least one season"});
+    response.json(await serviceJson("seerr", "/api/v1/request", { method: "POST", body: JSON.stringify(parsed.data) }));
+  } catch (error) { next(error); }
+});
+api.post("/details/:kind/:id/watched", async (request, response, next) => {
+  try {
+    if (!["series", "movie"].includes(request.params.kind) || !/^\d+$/.test(request.params.id)) return response.status(400).json({error: "Invalid title"});
+    response.json(await recordExternalWatched(request.params.kind as "series" | "movie", Number(request.params.id)));
+  } catch (error) { next(error); }
+});
 
 api.get("/bootstrap", (_request, response) => {
   response.json({ settings: getPublicSettings(), dashboard: getDashboard() });

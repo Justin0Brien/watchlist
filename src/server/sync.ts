@@ -8,7 +8,10 @@ import {
 } from "./repository";
 import { fetchJellyfinLibrary } from "./jellyfin";
 import { getPrivateSettings } from "./settings";
-import { fetchTvmazeEpisodes, resolveTvmazeShow } from "./tvmaze";
+import { fetchTvmazeEpisodes, fetchTvmazeShow, resolveTvmazeShow } from "./tvmaze";
+import { cleanTitle } from "../shared/media";
+import { syncArrStatus } from "./integrations";
+import { reconcileNetflix } from "./netflix";
 
 let activeSync: Promise<void> | null = null;
 let lastScheduledAttempt = Date.now();
@@ -36,22 +39,14 @@ async function performSync() {
     for (const series of seriesForScheduleSync()) {
       try {
         const show = series.tvmazeId
-          ? {
-              id: series.tvmazeId,
-              name: series.title,
-              status: "",
-              premiered: null,
-              network: null,
-              webChannel: null,
-              externals: { tvrage: null, thetvdb: null, imdb: null },
-            }
-          : await resolveTvmazeShow(series);
+          ? await fetchTvmazeShow(series.tvmazeId)
+          : await resolveTvmazeShow({ ...series, title: cleanTitle(series.title) });
         if (!show) {
           scheduleErrors.push(`${series.title}: no TVmaze match`);
           await delay(550);
           continue;
         }
-        if (!series.tvmazeId) updateSeriesTvmaze(series.id, show);
+        updateSeriesTvmaze(series.id, show);
         const episodes = await fetchTvmazeEpisodes(show.id);
         importTvmazeEpisodes(series.id, episodes);
         schedulesUpdated += 1;
@@ -61,6 +56,8 @@ async function performSync() {
       await delay(550);
     }
 
+    reconcileNetflix();
+    try { await syncArrStatus(); } catch { scheduleErrors.push("Sonarr/Radarr status refresh failed"); }
     finishSyncRun(runId, {
       status: "success",
       itemsImported,

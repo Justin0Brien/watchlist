@@ -4,6 +4,7 @@ data/
 .env
 .env.*
 !.env.example
+!.env.integrations.example
 *.log
 .DS_Store
 output/playwright/

@@ -51,14 +51,12 @@ export async function fetchDiscovery(token: string, country: string): Promise<Di
       sort_by: "popularity.desc",
       "first_air_date.gte": isoDate(now),
       "first_air_date.lte": isoDate(horizon),
-      "vote_count.gte": "10",
     })}`, { headers }),
     fetchJson<TmdbPage>(`${API}/trending/movie/week?${query({})}`, { headers }),
     fetchJson<TmdbPage>(`${API}/discover/movie?${query({
       sort_by: "popularity.desc",
       "primary_release_date.gte": isoDate(now),
       "primary_release_date.lte": isoDate(horizon),
-      "vote_count.gte": "5",
     })}`, { headers }),
   ]);
 

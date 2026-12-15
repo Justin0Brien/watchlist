@@ -12,3 +12,5 @@ services:
       # APP_PASSWORD: replace-with-a-long-random-password
     volumes:
       - ./data:/data
+    env_file:
+      - .env.integrations

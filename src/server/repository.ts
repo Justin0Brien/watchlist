@@ -7,6 +7,8 @@ import type {
   TrackingStatus,
 } from "../shared/types";
 import { db } from "./db";
+import { cleanTitle, hasAired } from "../shared/media";
+import { HttpError } from "./http";
 import type { JellyfinItem } from "./jellyfin";
 import type { TvmazeEpisode, TvmazeShow } from "./tvmaze";
 
@@ -53,8 +55,8 @@ function mediaFromRow(row: Row): LibraryItem {
     id: Number(row.id),
     jellyfinId,
     kind: String(row.kind) as MediaKind,
-    title: String(row.title),
-    sortTitle: String(row.sort_title),
+    title: cleanTitle(String(row.title)),
+    sortTitle: cleanTitle(String(row.sort_title)),
     year: row.year === null ? null : Number(row.year),
     overview: row.overview ? String(row.overview) : null,
     premiereDate: row.premiere_date ? String(row.premiere_date) : null,
@@ -74,11 +76,13 @@ function mediaFromRow(row: Row): LibraryItem {
     firstSeenAt: String(row.first_seen_at),
     lastSeenAt: String(row.last_seen_at),
     missingFromJellyfin: bool(row.missing_from_jellyfin),
+    importedViewingCount: Number(row.imported_viewing_count ?? 0),
   };
 }
 
 const mediaSelect = `
   SELECT m.*,
+    (SELECT COUNT(*) FROM netflix_history n WHERE n.media_item_id = m.id) AS imported_viewing_count,
     (SELECT COUNT(*) FROM episodes e WHERE e.media_item_id = m.id) AS episode_count,
     (SELECT COUNT(*) FROM episodes e WHERE e.media_item_id = m.id AND e.watched = 1) AS watched_episode_count
   FROM media_items m
@@ -127,6 +131,15 @@ export function updateMedia(
     db.prepare("UPDATE media_items SET tracking_status = ? WHERE id = ?").run(changes.trackingStatus, id);
   }
   if (changes.watched !== undefined) {
+    if (changes.watched && current.kind === "movie" && (!current.premiereDate || new Date(current.premiereDate).getTime() > Date.now())) {
+      throw new HttpError("This film has no confirmed past release date", 400);
+    }
+    if (current.kind === "series" && changes.watched) {
+      for (const episode of listEpisodes(id)) {
+        if (!episode.watched && hasAired(episode)) updateEpisodeWatched(episode.id, true);
+      }
+      return getMedia(id);
+    }
     db.prepare("UPDATE media_items SET watched = ?, last_watched_at = CASE WHEN ? = 1 THEN CURRENT_TIMESTAMP ELSE last_watched_at END WHERE id = ?")
       .run(changes.watched ? 1 : 0, changes.watched ? 1 : 0, id);
   }
@@ -134,6 +147,8 @@ export function updateMedia(
 }
 
 export function updateEpisodeWatched(id: number, watched: boolean): EpisodeSummary | null {
+  const existing = db.prepare("SELECT * FROM episodes WHERE id = ?").get(id) as Row | undefined;
+  if (watched && existing && !hasAired(episodeFromRow(existing))) throw new HttpError("This episode has not aired yet", 400);
   const episode = db.prepare("SELECT media_item_id FROM episodes WHERE id = ?").get(id) as { media_item_id: number } | undefined;
   if (!episode) return null;
   db.prepare(`
@@ -146,6 +161,10 @@ export function updateEpisodeWatched(id: number, watched: boolean): EpisodeSumma
   }
   const row = db.prepare("SELECT * FROM episodes WHERE id = ?").get(id) as Row;
   return episodeFromRow(row);
+}
+
+export function listEpisodes(mediaId: number): EpisodeSummary[] {
+  return (db.prepare("SELECT * FROM episodes WHERE media_item_id = ? ORDER BY season_number, episode_number").all(mediaId) as Row[]).map(episodeFromRow);
 }
 
 export function listCalendar(from: string, to: string) {
@@ -162,7 +181,7 @@ export function listCalendar(from: string, to: string) {
     ...episodeFromRow(row),
     show: {
       id: Number(row.show_id),
-      title: String(row.show_title),
+      title: cleanTitle(String(row.show_title)),
       imageUrl: row.show_image_tag
         ? `/api/images/jellyfin/${encodeURIComponent(String(row.show_jellyfin_id))}/primary`
         : null,
@@ -249,6 +268,12 @@ export function importJellyfinItems(items: JellyfinItem[]): number {
         missing_from_jellyfin = 0
     `);
     for (const item of mediaItems) {
+      if (item.Type === "Series" && !db.prepare("SELECT id FROM media_items WHERE jellyfin_id = ?").get(item.Id)) {
+        const placeholders = db.prepare("SELECT id, title FROM media_items WHERE jellyfin_id LIKE 'netflix:%'").all() as Array<{id: number; title: string}>;
+        const normalize = (value: string) => cleanTitle(value).normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+        const matches = placeholders.filter(entry => normalize(entry.title) === normalize(item.Name));
+        if (matches.length === 1) db.prepare("UPDATE media_items SET jellyfin_id = ? WHERE id = ?").run(item.Id, matches[0].id);
+      }
       upsertMedia.run(
         item.Id,
         item.Type === "Series" ? "series" : "movie",
@@ -330,7 +355,7 @@ export function seriesForScheduleSync(): Array<{
   const rows = db.prepare(`
     SELECT id, title, year, tvdb_id, imdb_id, tvmaze_id
     FROM media_items
-    WHERE kind = 'series' AND tracking_status != 'archived' AND missing_from_jellyfin = 0
+    WHERE kind = 'series' AND tracking_status != 'archived'
     ORDER BY title
   `).all() as Row[];
   return rows.map((row) => ({

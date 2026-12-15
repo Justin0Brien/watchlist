@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { JellyfinItem } from "../src/server/jellyfin";
+import { cleanTitle } from "../src/shared/media";
 
 let tempDirectory: string;
 let repository: typeof import("../src/server/repository");
@@ -47,6 +48,30 @@ afterAll(() => {
 });
 
 describe("local watch history", () => {
+  it("removes folder metadata while retaining the actual display title", () => {
+    expect(cleanTitle("Clarkson’s Farm (2021) [tvdbid-378165]")).toBe("Clarkson’s Farm");
+    expect(cleanTitle("Star Trek: Discovery")).toBe("Star Trek: Discovery");
+  });
+  it("marks only aired episodes watched without changing interest", () => {
+    repository.importJellyfinItems([series, episode(false), {...episode(false), Id: "future-episode", IndexNumber: 2, PremiereDate: "2099-01-01T20:00:00Z"}]);
+    const item = repository.listMedia()[0];
+    repository.updateMedia(item.id, {trackingStatus: "archived", watched: true});
+    const episodes = repository.listEpisodes(item.id);
+    expect(episodes.find(e => e.episodeNumber === 1)?.watched).toBe(true);
+    const future = episodes.find(e => e.episodeNumber === 2)!;
+    expect(future.watched).toBe(false);
+    expect(() => repository.updateEpisodeWatched(future.id, true)).toThrow("not aired");
+    expect(repository.getMedia(item.id)?.trackingStatus).toBe("archived");
+  });
+
+  it("deduplicates Netflix overlap and matches an individual episode, not the whole show", async () => {
+    const {importNetflix} = await import("../src/server/netflix");
+    const csv = 'Title,Date\n"Durable History: Season 1: The Beginning","12/14/26"\n';
+    expect(importNetflix(csv).added).toBe(1);
+    expect(importNetflix(csv).duplicates).toBe(1);
+    const item = repository.listMedia()[0];
+    expect(repository.listEpisodes(item.id).find(e => e.episodeNumber === 2)?.watched).toBe(false);
+  });
   it("does not erase a watched episode when Jellyfin later reports it unwatched", () => {
     repository.importJellyfinItems([series, episode(true)]);
     const item = repository.listMedia()[0];
@@ -54,6 +79,18 @@ describe("local watch history", () => {
 
     repository.importJellyfinItems([series, episode(false)]);
     expect(repository.getMedia(item.id)?.watchedEpisodeCount).toBe(1);
+  });
+
+  it("retains a Netflix-only series when Jellyfin later adds it", async () => {
+    const {importNetflix} = await import("../src/server/netflix");
+    importNetflix('Title,Date\n"Zebra Netflix: Season 1: Pilot","12/1/26"\n');
+    const original = repository.listMedia().find(item => item.title === "Zebra Netflix")!;
+    expect(original.importedViewingCount).toBe(1);
+    repository.importJellyfinItems([{...series, Id: "zebra", Name: "Zebra Netflix (2020) [tvdbid-77]"}]);
+    const updated = repository.getMedia(original.id)!;
+    expect(updated.jellyfinId).toBe("zebra");
+    expect(updated.trackingStatus).toBe("archived");
+    expect(updated.importedViewingCount).toBe(1);
   });
 
   it("keeps tracking choices separate from Jellyfin imports", () => {

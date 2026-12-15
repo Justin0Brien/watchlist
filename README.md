@@ -1,5 +1,37 @@
 # Watchlist
 
+## Server integrations and viewing history
+
+Copy `.env.integrations.example` to `.env.integrations` and fill in the Seerr,
+Sonarr and Radarr API keys. This private file is ignored by Git and excluded from
+Docker builds. Local Compose reads it with `env_file`. For TrueNAS, create a private
+file on your server and add it to your service, for example:
+
+```yaml
+env_file:
+  - /mnt/ssd/app_data/watchlist-integrations.env
+```
+
+Recreate the container after editing this file so it receives the new values.
+When running without Docker, Watchlist reads `.env.integrations` directly.
+Settings includes connection tests and a status refresh. Seerr requests use its
+configured default destination/profile; select seasons explicitly in title
+details. Sonarr/Radarr are queried for metadata only.
+
+Import Netflix viewing-history CSVs in Settings. Entries are deduplicated by
+original title and viewing date. Only exact normalized title and episode matches
+update watched state; uncertain entries remain in the original-history list for
+review. Repeat imports are safe. This history lives in `/data` alongside the rest
+of the database; importing into your local Mac database does not transfer it to
+TrueNAS. Import the same CSV files in the TrueNAS app to populate that instance.
+
+Library cards provide separate interest and watched controls. “All aired watched”
+marks only episodes with a past broadcast timestamp/date; future and unknown-date
+episodes are excluded. “Not interested” removes a title from the calendar without
+removing its history. Title details allow individual episode corrections and
+recording titles watched on other services. Wikipedia links open a search so you
+can choose the right article; no Wikipedia API key is required for this link.
+
 A private, self-hosted viewing history and broadcast calendar for Jellyfin. Watchlist copies library and watched-state data into its own SQLite database, enriches followed series with episode air dates from TVmaze, and can show trending/upcoming titles from TMDB.
 
 The core rule is deliberate: a sync can add watched history, but it does not silently erase history Jellyfin previously reported. Archiving or pausing a show also never deletes its record.
@@ -8,7 +40,7 @@ The core rule is deliberate: a sync can add watched history, but it does not sil
 
 - Imports TV series, films, episodes, progress, posters, and provider IDs from a selected Jellyfin user.
 - Preserves titles removed from Jellyfin as **History only** records.
-- Separates **Following**, **Paused**, and **Archived** from watched/unwatched state.
+- Separates **Following** / **Not interested** from watched/unwatched state.
 - Finds episode dates and times through the keyless [TVmaze API](https://www.tvmaze.com/api).
 - Shows popular and upcoming television and films with an optional TMDB read token.
 - Runs a configurable background sync and supports manual syncs.
@@ -47,6 +79,7 @@ npm run check
 ## Docker
 
 ```bash
+cp .env.integrations.example .env.integrations
 docker compose up --build -d
 ```
 
@@ -85,6 +118,6 @@ For a filesystem-level backup, stop the container first or take a snapshot of th
 
 ## Current scope
 
-This first release is intentionally a single-household-profile app. It imports one Jellyfin user's state, does not send notifications, and does not write watched changes back to Jellyfin. The schema and API keep tracking state independent so multi-profile support and notifications can be added without changing the history model.
+Watchlist uses one household profile. It imports one Jellyfin user's state, does not send notifications, and does not write watched changes back to Jellyfin. Manual history and Netflix imports are stored locally. Existing paused/archived records are displayed as “Not interested.”
 
 No open-source licence has been selected yet. Add one before inviting outside contributions or distributing modified builds.

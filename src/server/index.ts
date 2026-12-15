@@ -27,7 +27,7 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
 }));
 app.use(compression());
-app.use(express.json({ limit: "256kb" }));
+app.use(express.json({ limit: "10mb" }));
 
 app.get("/health", (_request, response) => response.json({ ok: true }));
 app.use("/api", api);

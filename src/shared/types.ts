@@ -39,6 +39,7 @@ export interface LibraryItem {
   firstSeenAt: string;
   lastSeenAt: string;
   missingFromJellyfin: boolean;
+  importedViewingCount: number;
 }
 
 export interface DashboardData {
