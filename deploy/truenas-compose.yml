@@ -1,0 +1,13 @@
+# In TrueNAS SCALE, choose Apps -> Discover -> Install via YAML.
+# Replace the image owner and both CHANGE-ME values before saving.
+services:
+  watchlist:
+    image: ghcr.io/CHANGE-ME-GITHUB-USER/watchlist:latest
+    restart: unless-stopped
+    ports:
+      - "30089:8787"
+    environment:
+      TZ: Europe/London
+      APP_PASSWORD: CHANGE-ME-TO-A-LONG-RANDOM-PASSWORD
+    volumes:
+      - /mnt/CHANGE-ME-DATASET/apps/watchlist:/data

@@ -1,0 +1,54 @@
+import path from "node:path";
+import express from "express";
+import compression from "compression";
+import helmet from "helmet";
+import { api } from "./routes";
+import { config } from "./config";
+import { HttpError } from "./http";
+import { seedDemoData } from "./demo";
+import { startSyncScheduler } from "./sync";
+
+if (config.demoMode) seedDemoData();
+
+const app = express();
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      "img-src": ["'self'", "data:", "https://image.tmdb.org", "https://static.tvmaze.com"],
+      "connect-src": ["'self'"],
+    },
+  },
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+}));
+app.use(compression());
+app.use(express.json({ limit: "256kb" }));
+
+app.get("/health", (_request, response) => response.json({ ok: true }));
+app.use("/api", api);
+
+if (config.isProduction) {
+  const clientDir = path.resolve("dist/client");
+  app.use(express.static(clientDir, { maxAge: "1d", index: false }));
+  app.get("*splat", (_request, response) => response.sendFile(path.join(clientDir, "index.html")));
+}
+
+app.use((error: unknown, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
+  const status = error instanceof HttpError && error.status >= 400 && error.status < 600 ? error.status : 500;
+  const message = error instanceof Error ? error.message : "Unexpected server error";
+  if (status >= 500) console.error(error);
+  response.status(status).json({ error: message });
+});
+
+const server = app.listen(config.port, "0.0.0.0", () => {
+  console.log(`Watchlist is listening on http://0.0.0.0:${config.port}`);
+});
+const stopScheduler = startSyncScheduler();
+
+function shutdown() {
+  stopScheduler();
+  server.close(() => process.exit(0));
+}
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);

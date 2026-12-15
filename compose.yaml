@@ -1,0 +1,14 @@
+services:
+  watchlist:
+    build: .
+    image: watchlist:local
+    container_name: watchlist
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      TZ: Europe/London
+      # Recommended if this is reachable outside a trusted LAN.
+      # APP_PASSWORD: replace-with-a-long-random-password
+    volumes:
+      - ./data:/data

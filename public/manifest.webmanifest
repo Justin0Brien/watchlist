@@ -1,0 +1,17 @@
+{
+  "name": "Watchlist",
+  "short_name": "Watchlist",
+  "description": "Your private, self-hosted watch history and TV schedule.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#10110f",
+  "theme_color": "#10110f",
+  "icons": [
+    {
+      "src": "/watchlist-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
