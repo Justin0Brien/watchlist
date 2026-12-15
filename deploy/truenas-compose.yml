@@ -2,12 +2,12 @@
 # Replace the image owner and both CHANGE-ME values before saving.
 services:
   watchlist:
-    image: ghcr.io/CHANGE-ME-GITHUB-USER/watchlist:latest
+    image: ghcr.io/justin0brien/watchlist:latest
     restart: unless-stopped
     ports:
       - "30089:8787"
     environment:
       TZ: Europe/London
-      APP_PASSWORD: CHANGE-ME-TO-A-LONG-RANDOM-PASSWORD
+      APP_PASSWORD: optional-password-for-watchlist
     volumes:
-      - /mnt/CHANGE-ME-DATASET/apps/watchlist:/data
+      - /mnt/your-dataset/watchlist:/data
