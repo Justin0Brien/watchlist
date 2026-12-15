@@ -18,6 +18,10 @@ app.use(helmet({
     directives: {
       "img-src": ["'self'", "data:", "https://image.tmdb.org", "https://static.tvmaze.com"],
       "connect-src": ["'self'"],
+      // Direct TrueNAS/LAN deployments commonly serve plain HTTP. Helmet's
+      // default would upgrade same-origin JS/CSS requests to HTTPS, leaving a
+      // blank page when no TLS reverse proxy is present.
+      "upgrade-insecure-requests": null,
     },
   },
   crossOriginResourcePolicy: { policy: "cross-origin" },
