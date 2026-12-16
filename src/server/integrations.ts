@@ -4,16 +4,36 @@ import { db } from "./db";
 import { fetchJson, HttpError } from "./http";
 import { cleanTitle } from "../shared/media";
 import { reconcileNetflix } from "./netflix";
+import { getSetting, hasSetting, setSetting } from "./settings";
 
-type Service = "seerr" | "sonarr" | "radarr";
+export type Service = "seerr" | "sonarr" | "radarr";
+export const services: Service[] = ["seerr", "sonarr", "radarr"];
 export function integration(service: Service) {
   const filename = process.env.INTEGRATIONS_FILE || ".env.integrations";
   const file = fs.existsSync(filename) ? parseEnv(fs.readFileSync(filename, "utf8")) : {};
   const prefix = service.toUpperCase();
+  // Once saved in Settings, the database owns this complete connection. This
+  // avoids mixing a newly entered URL with credentials from an old environment.
+  if (hasSetting(`${service}_url`)) return {
+    url: getSetting(`${service}_url`), key: getSetting(`${service}_api_key`),
+  };
   return {
     url: (process.env[`${prefix}_URL`] || file[`${prefix}_URL`] || "").replace(/\/+$/, ""),
     key: process.env[`${prefix}_API_KEY`] || file[`${prefix}_API_KEY`] || "",
   };
+}
+export function publicIntegrations() {
+  return services.map(service => {
+    const value = integration(service);
+    return {service, url: value.url, apiKeySet: Boolean(value.key), source: hasSetting(`${service}_url`) ? "settings" : value.key || value.url ? "environment" : "none"};
+  });
+}
+export function saveIntegration(service: Service, input: {url: string; apiKey?: string; clearApiKey?: boolean}) {
+  const current = integration(service);
+  db.transaction(() => {
+    setSetting(`${service}_url`, input.url.replace(/\/+$/, ""));
+    setSetting(`${service}_api_key`, input.clearApiKey ? "" : input.apiKey || current.key);
+  })();
 }
 export async function serviceJson<T>(service: Service, path: string, init: RequestInit = {}): Promise<T> {
   const { url, key } = integration(service);

@@ -2,10 +2,16 @@
 
 ## Server integrations and viewing history
 
-Copy `.env.integrations.example` to `.env.integrations` and fill in the Seerr,
-Sonarr and Radarr API keys. This private file is ignored by Git and excluded from
-Docker builds. Local Compose reads it with `env_file`. For TrueNAS, create a private
-file on your server and add it to your service, for example:
+Open **Settings → Server connections** to enter each Seerr, Sonarr and Radarr
+server URL and API key. Save each connection, then use **Test saved connections**.
+Keys are encrypted in `/data/watchlist.db` and are never returned to the browser.
+Leaving a key blank preserves it; **Remove saved key** clears it. Saving in the UI
+overrides that service's environment configuration, including after a restart.
+
+For file-based configuration instead, copy `.env.integrations.example` to
+`.env.integrations` and fill in the keys. This private file is ignored by Git and
+excluded from Docker builds. Local Compose reads it if present. For TrueNAS, you
+can supply an environment file instead of entering keys in Settings:
 
 ```yaml
 env_file:
@@ -39,6 +45,14 @@ update watched state; uncertain entries remain in the original-history list for
 review. Repeat imports are safe. This history lives in `/data` alongside the rest
 of the database; importing into your local Mac database does not transfer it to
 TrueNAS. Import the same CSV files in the TrueNAS app to populate that instance.
+The importer accepts quoted `Title,Date` files, ISO dates/`Start Time` exports,
+comma/semicolon/tab separators, UTF-8 and UTF-16 exports. Date order is inferred
+from unambiguous dates across the file; when every date is ambiguous it defaults
+to Netflix's month/day convention. Choose **Day / month / year** explicitly for
+such day-first files. Invalid rows identify their row number and the import is
+rolled back, so a failed upload cannot leave half a history imported.
+Blank-title records sometimes present in older downloads are skipped and their
+row numbers are reported in the import result.
 
 Library cards provide separate interest and watched controls. “All aired watched”
 marks only episodes with a past broadcast timestamp/date; future and unknown-date
@@ -94,7 +108,6 @@ npm run check
 ## Docker
 
 ```bash
-cp .env.integrations.example .env.integrations
 docker compose up --build -d
 ```
 

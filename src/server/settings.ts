@@ -15,7 +15,11 @@ const defaults = {
   sync_interval_hours: "6",
 };
 
-const secretKeys = new Set(["jellyfin_api_key", "tmdb_token"]);
+const secretKeys = new Set(["jellyfin_api_key", "tmdb_token", "seerr_api_key", "sonarr_api_key", "radarr_api_key"]);
+
+export function hasSetting(key: string): boolean {
+  return Boolean(db.prepare("SELECT 1 FROM settings WHERE key = ?").get(key));
+}
 
 export function getSetting(key: string): string {
   const row = db

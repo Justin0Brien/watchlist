@@ -39,6 +39,9 @@ if (config.isProduction) {
 }
 
 app.use((error: unknown, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
+  const parseError = error as {type?: string};
+  if (parseError?.type === "entity.too.large") return response.status(413).json({error: "Upload is too large. Please use a CSV smaller than 5 MB."});
+  if (parseError?.type === "entity.parse.failed") return response.status(400).json({error: "Invalid JSON request"});
   const status = error instanceof HttpError && error.status >= 400 && error.status < 600 ? error.status : 500;
   const message = error instanceof Error ? error.message : "Unexpected server error";
   if (status >= 500) console.error(error);

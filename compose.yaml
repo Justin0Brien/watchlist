@@ -13,4 +13,5 @@ services:
     volumes:
       - ./data:/data
     env_file:
-      - .env.integrations
+      - path: .env.integrations
+        required: false

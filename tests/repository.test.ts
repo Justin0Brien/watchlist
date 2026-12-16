@@ -48,6 +48,18 @@ afterAll(() => {
 });
 
 describe("local watch history", () => {
+  it("stores integration keys encrypted and never returns them in public settings", async () => {
+    const {saveIntegration, integration, publicIntegrations} = await import("../src/server/integrations");
+    const {db} = await import("../src/server/db");
+    saveIntegration("radarr", {url:"http://localhost:7878/", apiKey:"test-secret-value"});
+    expect(integration("radarr")).toEqual({url:"http://localhost:7878",key:"test-secret-value"});
+    expect(JSON.stringify(publicIntegrations())).not.toContain("test-secret-value");
+    expect((db.prepare("SELECT value FROM settings WHERE key = 'radarr_api_key'").get() as {value:string}).value).not.toContain("test-secret-value");
+    saveIntegration("radarr", {url:"http://localhost:7878"});
+    expect(integration("radarr").key).toBe("test-secret-value");
+    saveIntegration("radarr", {url:"http://localhost:7878",clearApiKey:true});
+    expect(integration("radarr").key).toBe("");
+  });
   it("adds Sonarr metadata without treating downloaded episodes as watched", async () => {
     const {cacheArrItems, importArrEpisodes} = await import("../src/server/integrations");
     const metadataSeries = {...series, Id: "metadata-series", Name: "ZZZ Metadata", SortName: "ZZZ Metadata", ProviderIds: {Tvdb: "34567"}};

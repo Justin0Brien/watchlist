@@ -16,7 +16,7 @@ import {
 import { getPrivateSettings, getPublicSettings, setSetting } from "./settings";
 import { isSyncing, startSync } from "./sync";
 import { titleDetails, recordExternalWatched } from "./details";
-import { serviceJson, testIntegrations, syncArrStatus } from "./integrations";
+import { serviceJson, testIntegrations, syncArrStatus, publicIntegrations, saveIntegration } from "./integrations";
 import { importNetflix, listNetflixHistory, netflixSummary } from "./netflix";
 import { integration } from "./integrations";
 import { seerrDiscovery, seerrTitle, searchSeerr, validateRequest } from "./seerr";
@@ -44,15 +44,30 @@ api.get("/search", async (request, response, next) => {
 api.get("/integrations", async (_request, response, next) => {
   try { response.json(await testIntegrations()); } catch (error) { next(error); }
 });
+api.get("/integrations/settings", (_request, response) => response.json(publicIntegrations()));
+api.put("/integrations/settings/:service", (request, response) => {
+  const service = z.enum(["seerr", "sonarr", "radarr"]).safeParse(request.params.service);
+  const parsed = z.object({
+    url: z.string().trim().max(500).refine(value => {
+      if (!value) return true;
+      try { const url = new URL(value); return ["http:","https:"].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash; } catch { return false; }
+    }),
+    apiKey: z.string().trim().max(1000).optional(), clearApiKey: z.boolean().optional(),
+  }).safeParse(request.body);
+  if (!service.success || !parsed.success) return response.status(400).json({error: "Enter a valid HTTP(S) server URL without a query string or credentials"});
+  saveIntegration(service.data, parsed.data);
+  response.json(publicIntegrations());
+});
 api.post("/integrations/refresh", async (_request, response, next) => {
   try { response.json(await syncArrStatus()); } catch (error) { next(error); }
 });
 api.get("/history/netflix", (_request, response) => response.json({ ...netflixSummary(), entries: listNetflixHistory() }));
 api.post("/history/netflix", (request, response, next) => {
   try {
-    if (typeof request.body.csv !== "string") return response.status(400).json({ error: "CSV text required" });
-    response.json(importNetflix(request.body.csv));
-  } catch (error) { next(error); }
+    const parsed = z.object({csv: z.string().min(1), dateOrder: z.enum(["auto","mdy","dmy"]).optional()}).safeParse(request.body);
+    if (!parsed.success) return response.status(400).json({error: "CSV text and a valid date format are required"});
+    response.json(importNetflix(parsed.data.csv, parsed.data.dateOrder));
+  } catch (error) { response.status(400).json({error: error instanceof Error ? error.message : "Netflix import failed"}); }
 });
 api.get("/details/:kind/:id", async (request, response, next) => {
   try {
