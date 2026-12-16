@@ -18,6 +18,21 @@ Settings includes connection tests and a status refresh. Seerr requests use its
 configured default destination/profile; select seasons explicitly in title
 details. Sonarr/Radarr are queried for metadata only.
 
+When Seerr is connected, discovery, cast/synopsis details, season metadata and
+regional streaming-provider names use Seerr's read API. A separate TMDB token
+is optional and remains a fallback. The app shows Seerr's requested/processing/
+available state and disables duplicate requests, including at the server API.
+Requests still require pressing the request button in a title's detail dialog.
+Discover also searches Seerr's film/TV catalogue, with TMDB search available when
+using a direct TMDB token instead. Seerr discovery uses its server's default
+region; streaming-provider labels in details use Watchlist's selected country.
+
+Sonarr and Radarr refreshes cache identifiers, continuing/ended/released status,
+monitoring and file counts locally. Exact identifiers are preferred; title-only
+matches must be unique and agree on year when known. Sonarr episode metadata can
+resolve additional Netflix entries. Files on disk never imply an episode was
+watched. Refreshes retain previous metadata when a service is offline.
+
 Import Netflix viewing-history CSVs in Settings. Entries are deduplicated by
 original title and viewing date. Only exact normalized title and episode matches
 update watched state; uncertain entries remain in the original-history list for

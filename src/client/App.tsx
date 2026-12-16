@@ -63,7 +63,7 @@ function Link({ to, navigate, children, className = "" }: {
   children: ReactNode;
   className?: string;
 }) {
-  return <a className={className} href={to} onClick={(event) => {
+  return <a className={className} href={to} aria-label={to === "/settings" ? "Settings" : undefined} onClick={(event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
     navigate(to);
@@ -324,14 +324,28 @@ function CalendarPage() {
 function DiscoverPage({ navigate }: { navigate: (path: string) => void }) {
   const [data, setData] = useState<DiscoveryData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<DiscoveryItem[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const search = async (event: FormEvent) => {
+    event.preventDefault(); if (!query.trim()) { setResults(null); return; }
+    setSearching(true); setSearchError("");
+    try { setResults(await api<DiscoveryItem[]>(`/search?q=${encodeURIComponent(query.trim())}`)); }
+    catch (reason) { setSearchError((reason as Error).message); }
+    finally { setSearching(false); }
+  };
   useEffect(() => { api<DiscoveryData>("/discover").then(setData).catch((reason) => setError(reason.message)); }, []);
   if (error) return <div className="page"><PageHeader title="Discover" /><InlineError message={error} /></div>;
   if (!data) return <div className="page"><PageHeader title="Discover" /><LoadingBlock /></div>;
   return <div className="page">
-    {!data.providerReady ? <section className="provider-cta"><span><Sparkles /></span><div><p className="eyebrow">Optional connection</p><h2>Connect TMDB for discovery</h2><p>Add a free TMDB read token to see trending and upcoming television and films. Your watched state is never sent.</p><button className="button primary" onClick={() => navigate("/settings")}>Open settings</button></div></section> : <>
-      <DiscoverySection title="TV trending this week" items={data.trendingShows} />
+    {data.providerReady && <form className="discover-search" onSubmit={event => void search(event)}><label className="search-box"><Search size={18} /><input aria-label="Search TV and films" placeholder="Search TV and films" value={query} onChange={event => setQuery(event.target.value)} /></label><button className="button secondary" disabled={searching}>{searching ? "Searching…" : "Search"}</button></form>}
+    {searchError && <p role="alert">{searchError}</p>}
+    {results && <><button className="text-button" onClick={() => {setResults(null);setQuery("");}}>Clear search</button>{results.length ? <DiscoverySection title="Search results" items={results} /> : <p>No titles found.</p>}</>}
+    {!data.providerReady ? <section className="provider-cta"><span><Sparkles /></span><div><p className="eyebrow">Optional connection</p><h2>Connect discovery</h2><p>Connect Seerr or add a TMDB read token in Settings to enable discovery.</p><button className="button primary" onClick={() => navigate("/settings")}>Open settings</button></div></section> : <>
+      <DiscoverySection title="TV trending now" items={data.trendingShows} />
       <DiscoverySection title="New series coming soon" items={data.upcomingShows} />
-      <DiscoverySection title="Films trending this week" items={data.trendingMovies} />
+      <DiscoverySection title="Films trending now" items={data.trendingMovies} />
       <DiscoverySection title="Upcoming films" items={data.upcomingMovies} />
       <p className="attribution">Discovery data and images provided by TMDB. Watchlist is not endorsed or certified by TMDB.</p>
     </>}
@@ -340,7 +354,7 @@ function DiscoverPage({ navigate }: { navigate: (path: string) => void }) {
 
 function DiscoverySection({ title, items }: { title: string; items: DiscoveryItem[] }) {
   const [selected, setSelected] = useState<DiscoveryItem | null>(null);
-  return <section><SectionHeading title={title} /><div className="discovery-row">{items.map((item) => <button className="discovery-card" key={`${item.kind}-${item.id}`} onClick={() => setSelected(item)}><Poster item={item} /><div><p className="kicker">{item.date ? formatDate(item.date) : "Date TBA"}{item.rating ? ` · ★ ${item.rating}` : ""}</p><h3>{item.title}</h3><p>{item.overview}</p></div></button>)}</div>{selected && <TitleDialog kind={selected.kind} id={selected.id} onClose={() => setSelected(null)} />}</section>;
+  return <section><SectionHeading title={title} /><div className="discovery-row">{items.map((item) => <button className="discovery-card" aria-label={`Details for ${item.title}`} key={`${item.kind}-${item.id}`} onClick={() => setSelected(item)}><Poster item={item} /><div><p className="kicker">{item.date ? formatDate(item.date) : "Date TBA"}{item.rating ? ` · ★ ${item.rating}` : ""}</p><h3>{item.title}</h3>{item.availability && <p className="discovery-availability">{item.availability}</p>}<p>{item.overview}</p></div></button>)}</div>{selected && <TitleDialog kind={selected.kind} id={selected.id} onClose={() => setSelected(null)} />}</section>;
 }
 
 function Onboarding({ onComplete }: { onComplete: (settings: PublicSettings) => void }) {

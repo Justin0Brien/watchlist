@@ -16,6 +16,9 @@
 }
 
 .home-tools { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 11px; padding-bottom: 8px; }
+.availability-badge { display: inline-block; padding: 6px 10px; background: #303c20; color: var(--lime); border-radius: 8px; font-size: 12px; }
+.discovery-card .discovery-availability { color: var(--lime); }
+.discover-search { display: flex; gap: 8px; margin-bottom: 12px; }.discover-search .search-box { flex: 1; min-width: 0; }.discover-search .button { padding: 0 12px; }
 .title-button { display: block; width: 100%; border: 0; padding: 0; text-align: left; background: none; color: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .dashboard-split { grid-template-columns: 1fr !important; }
 .discovery-row { overflow-y: hidden; align-items: start; height: auto; }

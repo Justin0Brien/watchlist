@@ -93,6 +93,7 @@ export interface DiscoveryItem {
   imageUrl: string | null;
   backdropUrl: string | null;
   rating: number | null;
+  availability?: string;
 }
 
 export interface DiscoveryData {

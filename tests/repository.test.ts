@@ -48,6 +48,26 @@ afterAll(() => {
 });
 
 describe("local watch history", () => {
+  it("adds Sonarr metadata without treating downloaded episodes as watched", async () => {
+    const {cacheArrItems, importArrEpisodes} = await import("../src/server/integrations");
+    const metadataSeries = {...series, Id: "metadata-series", Name: "ZZZ Metadata", SortName: "ZZZ Metadata", ProviderIds: {Tvdb: "34567"}};
+    repository.importJellyfinItems([metadataSeries]);
+    const item = repository.listMedia().find(entry => entry.jellyfinId === metadataSeries.Id)!;
+    cacheArrItems("sonarr", [{id: 7, title: metadataSeries.Name, tvdbId: 34567, tmdbId: 567, status: "ended", statistics: {episodeFileCount: 50}}]);
+    importArrEpisodes(item.id, [{title: "New metadata", seasonNumber: 1, episodeNumber: 8, airDate: "2020-01-01"}]);
+    expect(repository.getMedia(item.id)?.seriesStatus).toBe("ended");
+    expect(repository.listEpisodes(item.id).find(entry => entry.episodeNumber === 8)?.watched).toBe(false);
+  });
+
+  it("rejects duplicate requests but permits missing seasons of a partly available series", async () => {
+    const {validateRequest} = await import("../src/server/seerr");
+    const title = {id: 1, seasons: [{seasonNumber: 1, name: "One"}, {seasonNumber: 2, name: "Two"}], mediaInfo: {status: 4, seasons: [{seasonNumber: 1, status: 5}]}};
+    expect(validateRequest(title, "tv", [2, 2])).toEqual([2]);
+    expect(validateRequest({...title, mediaInfo: {...title.mediaInfo, status: 5}}, "tv", [2])).toEqual([2]);
+    expect(() => validateRequest(title, "tv", [1])).toThrow("already requested");
+    expect(() => validateRequest(title, "tv", [99])).toThrow();
+    expect(() => validateRequest({id: 1, mediaInfo: {status: 5}}, "movie")).toThrow("already available");
+  });
   it("removes folder metadata while retaining the actual display title", () => {
     expect(cleanTitle("Clarkson’s Farm (2021) [tvdbid-378165]")).toBe("Clarkson’s Farm");
     expect(cleanTitle("Star Trek: Discovery")).toBe("Star Trek: Discovery");

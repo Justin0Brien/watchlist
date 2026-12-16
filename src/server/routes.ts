@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import { Router } from "express";
 import { z } from "zod";
 import { login, logout, isAuthenticated, requireAuth } from "./auth";
-import { fetchDiscovery } from "./tmdb";
+import { fetchDiscovery, searchTmdb } from "./tmdb";
 import { testJellyfin, proxyJellyfinImage } from "./jellyfin";
 import {
   getDashboard,
@@ -18,6 +18,8 @@ import { isSyncing, startSync } from "./sync";
 import { titleDetails, recordExternalWatched } from "./details";
 import { serviceJson, testIntegrations, syncArrStatus } from "./integrations";
 import { importNetflix, listNetflixHistory, netflixSummary } from "./netflix";
+import { integration } from "./integrations";
+import { seerrDiscovery, seerrTitle, searchSeerr, validateRequest } from "./seerr";
 
 export const api = Router();
 
@@ -27,6 +29,17 @@ api.get("/auth/status", (request, response) => {
 api.post("/auth/login", login);
 api.post("/auth/logout", logout);
 api.use(requireAuth);
+
+api.get("/search", async (request, response, next) => {
+  try {
+    const query = typeof request.query.q === "string" ? request.query.q.trim().slice(0,200) : "";
+    if (!query) return response.json([]);
+    if (integration("seerr").key) return response.json(await searchSeerr(query));
+    const token = getPrivateSettings().tmdbToken;
+    if (!token) return response.status(400).json({error: "Connect Seerr or TMDB to search"});
+    response.json(await searchTmdb(token, query));
+  } catch (error) { next(error); }
+});
 
 api.get("/integrations", async (_request, response, next) => {
   try { response.json(await testIntegrations()); } catch (error) { next(error); }
@@ -51,6 +64,9 @@ api.post("/requests", async (request, response, next) => {
   try {
     const parsed = z.object({ mediaType: z.enum(["tv", "movie"]), mediaId: z.number().int().positive(), seasons: z.array(z.number().int().positive()).optional() }).safeParse(request.body);
     if (!parsed.success || (parsed.data.mediaType === "tv" && !parsed.data.seasons?.length)) return response.status(400).json({error: "Choose at least one season"});
+    const existing = await seerrTitle(parsed.data.mediaType === "tv" ? "series" : "movie", parsed.data.mediaId);
+    const seasons = validateRequest(existing, parsed.data.mediaType, parsed.data.seasons);
+    if (parsed.data.mediaType === "tv") parsed.data.seasons = seasons;
     response.json(await serviceJson("seerr", "/api/v1/request", { method: "POST", body: JSON.stringify(parsed.data) }));
   } catch (error) { next(error); }
 });
@@ -165,6 +181,10 @@ api.get("/sync/status", (_request, response) => response.json({ syncing: isSynci
 api.get("/discover", async (_request, response, next) => {
   try {
     const settings = getPrivateSettings();
+    if (integration("seerr").key) {
+      try { return response.json(await seerrDiscovery()); }
+      catch (error) { if (!settings.tmdbToken) throw error; }
+    }
     if (!settings.tmdbToken) {
       return response.json({
         providerReady: false,

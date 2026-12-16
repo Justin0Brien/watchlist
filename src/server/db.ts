@@ -11,6 +11,21 @@ db.pragma("foreign_keys = ON");
 db.pragma("busy_timeout = 5000");
 
 db.exec(`
+  CREATE TABLE IF NOT EXISTS service_media (
+    service TEXT NOT NULL,
+    external_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    tmdb_id TEXT,
+    tvdb_id TEXT,
+    title TEXT NOT NULL,
+    year INTEGER,
+    status TEXT,
+    file_count INTEGER NOT NULL DEFAULT 0,
+    episode_count INTEGER,
+    monitored INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(service, external_id)
+  );
   CREATE TABLE IF NOT EXISTS netflix_history (
     id INTEGER PRIMARY KEY,
     title TEXT NOT NULL,

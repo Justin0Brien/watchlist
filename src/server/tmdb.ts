@@ -14,6 +14,11 @@ interface TmdbItem {
   poster_path: string | null;
   backdrop_path: string | null;
   vote_average: number;
+  media_type?: string;
+}
+export async function searchTmdb(token: string, query: string): Promise<DiscoveryItem[]> {
+  const data = await fetchJson<TmdbPage>(`${API}/search/multi?${new URLSearchParams({query, language: "en-GB", include_adult: "false"})}`, {headers: {Authorization: `Bearer ${token}`}});
+  return data.results.filter(item => item.media_type === "tv" || item.media_type === "movie").map(item => mapItem(item, item.media_type === "tv" ? "series" : "movie"));
 }
 
 interface TmdbPage {
