@@ -16,7 +16,7 @@ app.disable("x-powered-by");
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
-      "img-src": ["'self'", "data:", "https://image.tmdb.org", "https://static.tvmaze.com"],
+      "img-src": ["'self'", "data:", "https://image.tmdb.org", "https://static.tvmaze.com", "https://sportarr.net"],
       "connect-src": ["'self'"],
       // Direct TrueNAS/LAN deployments commonly serve plain HTTP. Helmet's
       // default would upgrade same-origin JS/CSS requests to HTTPS, leaving a

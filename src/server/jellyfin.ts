@@ -20,7 +20,7 @@ export interface JellyfinItem {
   Id: string;
   Name: string;
   SortName?: string;
-  Type: "Series" | "Movie" | "Episode";
+  Type: "Series" | "Movie" | "Episode" | "BoxSet";
   ProductionYear?: number;
   Overview?: string;
   PremiereDate?: string;
@@ -33,6 +33,18 @@ export interface JellyfinItem {
   IndexNumber?: number;
   ParentIndexNumber?: number;
   RunTimeTicks?: number;
+  Genres?: string[];
+  Tags?: string[];
+  Studios?: Array<{ Name: string }>;
+  OfficialRating?: string;
+  ProductionLocations?: string[];
+  OriginalTitle?: string;
+  Status?: string;
+  EndDate?: string;
+  DateCreated?: string;
+  LocationType?: string;
+  /** Added by Watchlist: the Jellyfin library (view) the item came from. */
+  LibraryName?: string;
   UserData?: {
     Played?: boolean;
     PlayCount?: number;
@@ -80,22 +92,26 @@ export async function testJellyfin(connection: JellyfinConnection) {
   };
 }
 
-export async function fetchJellyfinLibrary(connection: Required<JellyfinConnection>): Promise<JellyfinItem[]> {
+export interface JellyfinCollection { name: string; tmdbId: string | null }
+export interface JellyfinLibrary {
+  items: JellyfinItem[];
+  /** Film Jellyfin id -> the collections (box sets) it belongs to. */
+  collections: Map<string, JellyfinCollection[]>;
+}
+
+const itemFields = [
+  "ProviderIds", "Overview", "PremiereDate", "ProductionYear", "CommunityRating", "DateCreated", "SortName",
+  "ParentId", "SeriesId", "RunTimeTicks", "Genres", "Tags", "Studios", "OfficialRating", "ProductionLocations", "OriginalTitle",
+].join(",");
+
+async function fetchAllItems(connection: Required<JellyfinConnection>, query: Record<string, string>): Promise<JellyfinItem[]> {
   const url = baseUrl(connection.url);
   const items: JellyfinItem[] = [];
   const limit = 500;
   let startIndex = 0;
   let total = Number.POSITIVE_INFINITY;
-
   while (startIndex < total) {
-    const params = new URLSearchParams({
-      Recursive: "true",
-      IncludeItemTypes: "Series,Movie,Episode",
-      Fields: "ProviderIds,Overview,PremiereDate,ProductionYear,CommunityRating,DateCreated,SortName,ParentId,SeriesId,RunTimeTicks",
-      EnableUserData: "true",
-      StartIndex: String(startIndex),
-      Limit: String(limit),
-    });
+    const params = new URLSearchParams({ ...query, StartIndex: String(startIndex), Limit: String(limit) });
     const page = await fetchJson<JellyfinItemsResponse>(
       `${url}/Users/${encodeURIComponent(connection.userId)}/Items?${params}`,
       { headers: headers(connection.apiKey) },
@@ -106,8 +122,41 @@ export async function fetchJellyfinLibrary(connection: Required<JellyfinConnecti
     if (page.Items.length === 0) break;
     startIndex += page.Items.length;
   }
-
   return items;
+}
+
+export async function fetchJellyfinLibrary(connection: Required<JellyfinConnection>): Promise<JellyfinLibrary> {
+  const url = baseUrl(connection.url);
+  const views = await fetchJson<{ Items: Array<{ Id: string; Name: string; CollectionType?: string }> }>(
+    `${url}/Users/${encodeURIComponent(connection.userId)}/Views`,
+    { headers: headers(connection.apiKey) },
+  );
+  const items: JellyfinItem[] = [];
+  const seen = new Set<string>();
+  // Fetch each library separately so TV, films and sport stay distinguishable.
+  for (const view of views.Items.filter((entry) => !entry.CollectionType || ["tvshows", "movies", "mixed", "homevideos"].includes(entry.CollectionType))) {
+    const libraryItems = await fetchAllItems(connection, {
+      ParentId: view.Id,
+      Recursive: "true",
+      IncludeItemTypes: "Series,Movie,Episode",
+      Fields: itemFields,
+      EnableUserData: "true",
+    });
+    for (const item of libraryItems) {
+      if (seen.has(item.Id)) continue;
+      seen.add(item.Id);
+      items.push({ ...item, LibraryName: view.Name });
+    }
+  }
+
+  const collections = new Map<string, JellyfinCollection[]>();
+  const boxSets = await fetchAllItems(connection, { Recursive: "true", IncludeItemTypes: "BoxSet", Fields: "ProviderIds" });
+  for (const boxSet of boxSets) {
+    const members = await fetchAllItems(connection, { ParentId: boxSet.Id, IncludeItemTypes: "Movie", Recursive: "true" });
+    const collection = { name: boxSet.Name, tmdbId: Object.entries(boxSet.ProviderIds ?? {}).find(([key]) => key.toLowerCase() === "tmdb")?.[1] ?? null };
+    for (const member of members) collections.set(member.Id, [...(collections.get(member.Id) ?? []), collection]);
+  }
+  return { items, collections };
 }
 
 export async function proxyJellyfinImage(

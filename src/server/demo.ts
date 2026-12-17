@@ -7,7 +7,7 @@ export function seedDemoData(): void {
   const shows = [
     ["demo-slow-horses", "series", "Slow Horses", "Slow Horses", 2022, "A dysfunctional team of MI5 agents navigate the espionage world's smoke and mirrors.", 8.2, "following", "Apple TV+", "Running"],
     ["demo-severance", "series", "Severance", "Severance", 2022, "Office workers have their memories surgically divided between work and home lives.", 8.7, "following", "Apple TV+", "Running"],
-    ["demo-bear", "series", "The Bear", "Bear, The", 2022, "A young chef returns to Chicago to run his family's sandwich shop.", 8.5, "paused", "Hulu", "Running"],
+    ["demo-bear", "series", "The Bear", "Bear, The", 2022, "A young chef returns to Chicago to run his family's sandwich shop.", 8.5, "archived", "Hulu", "Running"],
     ["demo-expanse", "series", "The Expanse", "Expanse, The", 2015, "Humanity has colonised the solar system, but old tensions are about to ignite.", 8.5, "archived", "Prime Video", "Ended"],
     ["demo-dune", "movie", "Dune: Part Two", "Dune: Part Two", 2024, "Paul Atreides unites with Chani and the Fremen while seeking revenge.", 8.5, "following", null, null],
     ["demo-past-lives", "movie", "Past Lives", "Past Lives", 2023, "Two deeply connected childhood friends reunite in New York decades later.", 7.8, "following", null, null],

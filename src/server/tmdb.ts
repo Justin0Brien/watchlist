@@ -25,7 +25,7 @@ interface TmdbPage {
   results: TmdbItem[];
 }
 
-function mapItem(item: TmdbItem, kind: MediaKind): DiscoveryItem {
+function mapItem(item: TmdbItem, kind: "series" | "movie"): DiscoveryItem {
   return {
     id: item.id,
     kind,

@@ -84,16 +84,21 @@ describe("local watch history", () => {
     expect(cleanTitle("Clarkson’s Farm (2021) [tvdbid-378165]")).toBe("Clarkson’s Farm");
     expect(cleanTitle("Star Trek: Discovery")).toBe("Star Trek: Discovery");
   });
-  it("marks only aired episodes watched without changing interest", () => {
-    repository.importJellyfinItems([series, episode(false), {...episode(false), Id: "future-episode", IndexNumber: 2, PremiereDate: "2099-01-01T20:00:00Z"}]);
+  it("marks only aired episodes watched without changing interest", async () => {
+    const { setEpisodesWatched } = await import("../src/server/history");
+    const future = { ...episode(false), Id: "future-episode", IndexNumber: 2, PremiereDate: "2099-01-01T20:00:00Z", LocationType: "Virtual" };
+    repository.importJellyfinItems([series, episode(false), future]);
     const item = repository.listMedia()[0];
-    repository.updateMedia(item.id, {trackingStatus: "archived", watched: true});
+    repository.updateMedia(item.id, { trackingStatus: "archived" });
+    setEpisodesWatched(item.id, { type: "aired" }, true);
     const episodes = repository.listEpisodes(item.id);
     expect(episodes.find(e => e.episodeNumber === 1)?.watched).toBe(true);
-    const future = episodes.find(e => e.episodeNumber === 2)!;
-    expect(future.watched).toBe(false);
-    expect(() => repository.updateEpisodeWatched(future.id, true)).toThrow("not aired");
+    const upcoming = episodes.find(e => e.episodeNumber === 2)!;
+    expect(upcoming.watched).toBe(false);
+    expect(() => setEpisodesWatched(item.id, { type: "ids", ids: [upcoming.id] }, true)).toThrow("not aired");
     expect(repository.getMedia(item.id)?.trackingStatus).toBe("archived");
+    // Aired-only counts: the announced episode is not part of "1 of 1".
+    expect(repository.getMedia(item.id)).toMatchObject({ airedEpisodeCount: 1, watchedEpisodeCount: 1, upcomingEpisodeCount: 1 });
   });
 
   it("deduplicates Netflix overlap and matches an individual episode, not the whole show", async () => {

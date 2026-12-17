@@ -24,3 +24,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return response.json() as Promise<T>;
 }
+
+/** JSON request with a body, e.g. send("/library/4", "PATCH", { wantToWatch: true }). */
+export function send<T>(path: string, method: "POST" | "PUT" | "PATCH" | "DELETE", body: unknown = {}): Promise<T> {
+  return api<T>(path, { method, body: JSON.stringify(body) });
+}
+
+export const errorMessage = (reason: unknown, fallback = "Something went wrong") =>
+  reason instanceof Error && reason.message ? reason.message : fallback;

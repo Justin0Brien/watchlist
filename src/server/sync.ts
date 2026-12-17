@@ -10,8 +10,13 @@ import { fetchJellyfinLibrary } from "./jellyfin";
 import { getPrivateSettings } from "./settings";
 import { fetchTvmazeEpisodes, fetchTvmazeShow, resolveTvmazeShow } from "./tvmaze";
 import { cleanTitle } from "../shared/media";
-import { syncArrStatus } from "./integrations";
+import { integration, syncArrStatus } from "./integrations";
 import { reconcileNetflix } from "./netflix";
+import { syncSportarr } from "./sport";
+import { refreshRequestCache } from "./seerr";
+import { runAutoRequests } from "./requests";
+import { refreshAwards } from "./awards";
+import { clearDiscoveryCache, refreshTmdbProfiles } from "./discover";
 
 let activeSync: Promise<void> | null = null;
 let lastScheduledAttempt = Date.now();
@@ -29,12 +34,15 @@ async function performSync() {
   const scheduleErrors: string[] = [];
 
   try {
-    const items = await fetchJellyfinLibrary({
+    const library = await fetchJellyfinLibrary({
       url: settings.jellyfinUrl,
       apiKey: settings.jellyfinApiKey,
       userId: settings.jellyfinUserId,
     });
-    itemsImported = importJellyfinItems(items);
+    itemsImported = importJellyfinItems(library.items, library.collections);
+    const notes: string[] = [];
+    try { const message = await syncSportarr(); if (message) notes.push(message); }
+    catch { scheduleErrors.push("Sportarr refresh failed"); }
 
     for (const series of seriesForScheduleSync()) {
       try {
@@ -58,11 +66,20 @@ async function performSync() {
 
     reconcileNetflix();
     try { await syncArrStatus(); } catch { scheduleErrors.push("Sonarr/Radarr status refresh failed"); }
+    if (integration("seerr").key) {
+      try { await refreshRequestCache(); } catch { scheduleErrors.push("Request status refresh failed"); }
+      try { await refreshTmdbProfiles(); } catch { /* Only used for Discover suggestions. */ }
+      try { const message = await runAutoRequests(); if (message) notes.push(message); }
+      catch { scheduleErrors.push("Automatic requests failed"); }
+    }
+    try { const message = await refreshAwards(); if (message) notes.push(message); }
+    catch { scheduleErrors.push("Awards refresh failed"); }
+    clearDiscoveryCache();
     finishSyncRun(runId, {
       status: "success",
       itemsImported,
       schedulesUpdated,
-      message: scheduleErrors.length ? `${scheduleErrors.length} schedule match(es) need attention` : undefined,
+      message: [scheduleErrors.length ? `${scheduleErrors.length} item(s) need attention` : "", ...notes].filter(Boolean).join(" · ") || undefined,
     });
   } catch (error) {
     finishSyncRun(runId, {

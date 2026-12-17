@@ -1,5 +1,12 @@
-export type TrackingStatus = "following" | "paused" | "archived";
-export type MediaKind = "series" | "movie";
+/** "following" is shown as "Watching"; "archived" as "Not watching". */
+export type TrackingStatus = "following" | "archived";
+export type MediaKind = "series" | "movie" | "sport";
+export type Section = "tv" | "films" | "sport";
+
+export const sectionKinds: Record<Section, MediaKind> = { tv: "series", films: "movie", sport: "sport" };
+export const kindSections: Record<MediaKind, Section> = { series: "tv", movie: "films", sport: "sport" };
+
+export type WatchedSource = "jellyfin" | "netflix" | "manual" | "bulk";
 
 export interface EpisodeSummary {
   id: number;
@@ -10,9 +17,19 @@ export interface EpisodeSummary {
   airTimestamp: string | null;
   runtimeMinutes: number | null;
   watched: boolean;
+  /** When it was actually watched; null when only the fact is known. */
+  watchedAt: string | null;
+  inLibrary: boolean;
   overview: string | null;
   imageUrl: string | null;
+  /** Sport only: e.g. "Abu Dhabi Grand Prix" and "Qualifying". */
+  roundName: string | null;
+  sessionName: string | null;
+  venue: string | null;
 }
+
+export type SeriesState = "continuing" | "ended" | "upcoming" | null;
+export type RequestBadge = "requested" | "awaiting_approval" | "failed" | null;
 
 export interface LibraryItem {
   id: number;
@@ -26,29 +43,95 @@ export interface LibraryItem {
   communityRating: number | null;
   imageUrl: string | null;
   backdropUrl: string | null;
+  tmdbId: number | null;
   trackingStatus: TrackingStatus;
+  /** Films: watched. Series/sport: every aired episode watched. */
   watched: boolean;
-  watchedEpisodeCount: number;
+  wantToWatch: boolean;
+  autoRequest: boolean;
+  /** Present in Jellyfin now. */
+  inLibrary: boolean;
+  /** Not in Jellyfin, kept because you have viewing history for it. */
+  historyOnly: boolean;
   episodeCount: number;
+  airedEpisodeCount: number;
+  watchedEpisodeCount: number;
+  upcomingEpisodeCount: number;
+  inLibraryEpisodeCount: number;
+  missingEpisodeCount: number;
   progressPercent: number;
+  nextEpisode: EpisodeSummary | null;
+  nextToWatch: EpisodeSummary | null;
   tvmazeId: number | null;
   network: string | null;
   seriesStatus: string | null;
-  nextEpisode: EpisodeSummary | null;
+  seriesState: SeriesState;
+  genres: string[];
+  keywords: string[];
+  studios: string[];
+  countries: string[];
+  originalLanguage: string | null;
+  officialRating: string | null;
+  collections: CollectionRef[];
+  awardTags: string[];
+  awardsText: string | null;
+  ratings: Ratings;
+  releaseDates: ReleaseDates | null;
+  request: RequestBadge;
   lastWatchedAt: string | null;
+  dateAdded: string | null;
   firstSeenAt: string;
   lastSeenAt: string;
   missingFromJellyfin: boolean;
   importedViewingCount: number;
 }
 
+export interface CollectionRef {
+  name: string;
+  tmdbId: number | null;
+}
+
+export interface Ratings {
+  imdb?: string;
+  rottenTomatoes?: string;
+  metacritic?: string;
+}
+
+export interface ReleaseDates {
+  cinema: string | null;
+  digital: string | null;
+  physical: string | null;
+}
+
+export type ShowRef = Pick<LibraryItem, "id" | "kind" | "title" | "imageUrl">;
+
+export interface CalendarEntry {
+  key: string;
+  type: "episode" | "sport" | "film";
+  date: string;
+  timestamp: string | null;
+  title: string;
+  subtitle: string;
+  show: ShowRef;
+  episode: EpisodeSummary | null;
+  /** Films: which release this date is. */
+  releaseType?: "cinema" | "digital" | "physical";
+}
+
+export interface RecentViewing {
+  show: ShowRef;
+  episode: Pick<EpisodeSummary, "id" | "title" | "seasonNumber" | "episodeNumber" | "sessionName" | "roundName"> | null;
+  watchedAt: string;
+  source: WatchedSource;
+}
+
 export interface DashboardData {
-  upcoming: Array<EpisodeSummary & { show: Pick<LibraryItem, "id" | "title" | "imageUrl"> }>;
+  upcoming: CalendarEntry[];
   continueWatching: LibraryItem[];
-  recentlyWatched: LibraryItem[];
+  wantToWatch: LibraryItem[];
+  recentlyWatched: RecentViewing[];
   stats: {
     following: number;
-    unwatchedEpisodes: number;
     nextSevenDays: number;
     libraryItems: number;
   };
@@ -84,16 +167,38 @@ export interface JellyfinTestResult {
   message?: string;
 }
 
+/** Service-neutral availability shown on Discover cards. */
+export type Availability = "in_library" | "requested" | "blocked" | null;
+
 export interface DiscoveryItem {
   id: number;
-  kind: MediaKind;
+  kind: "series" | "movie";
   title: string;
   overview: string;
   date: string | null;
   imageUrl: string | null;
   backdropUrl: string | null;
   rating: number | null;
-  availability?: string;
+  availability?: Availability;
+}
+
+/** A film in a collection, with what you have done with it. */
+export interface CollectionPart extends DiscoveryItem {
+  localId: number | null;
+  watched: boolean;
+  wantToWatch: boolean;
+}
+
+export interface CollectionDetails {
+  id: number;
+  name: string;
+  parts: CollectionPart[];
+}
+
+export interface DiscoveryRow {
+  id: string;
+  title: string;
+  items: DiscoveryItem[];
 }
 
 export interface DiscoveryData {
@@ -102,4 +207,88 @@ export interface DiscoveryData {
   upcomingShows: DiscoveryItem[];
   trendingMovies: DiscoveryItem[];
   upcomingMovies: DiscoveryItem[];
+}
+
+/** Episode watched state before a change, so it can be undone exactly. */
+export interface EpisodeState {
+  id: number;
+  watched: boolean;
+  watchedAt: string | null;
+  watchedSource: WatchedSource | null;
+  unwatchedAt: string | null;
+}
+
+export interface FilmState {
+  id: number;
+  watched: boolean;
+  watchedAt: string | null;
+  unwatchedAt: string | null;
+  wantToWatch?: boolean;
+}
+
+export interface HistoryChange {
+  item: LibraryItem | null;
+  changed: number;
+  previous: { episodes: EpisodeState[]; film: FilmState | null };
+}
+
+export type RequestStateName =
+  | "in_library" | "airing" | "missing" | "requested" | "awaiting_approval"
+  | "waiting_release" | "downloading" | "failed" | "not_in_library" | "blocked";
+
+export interface SeasonAvailability {
+  number: number;
+  name: string;
+  episodeCount: number;
+  airedCount: number;
+  inLibraryCount: number;
+  status: "in_library" | "airing" | "partial" | "requested" | "missing" | "upcoming";
+  requestable: boolean;
+}
+
+export interface RequestState {
+  state: RequestStateName;
+  label: string;
+  detail: string | null;
+  tone: "good" | "pending" | "warn" | "neutral";
+  primary: { type: "request" | "request_missing" | "retry"; label: string; seasons: number[] } | null;
+  canCancel: boolean;
+  seasons: SeasonAvailability[];
+  manageUrl: string | null;
+}
+
+export interface AutoRequestCandidate {
+  mediaId: number;
+  title: string;
+  tmdbId: number;
+  seasons: number[];
+  reason: string;
+}
+
+export interface TitleDetails {
+  kind: MediaKind;
+  title: string;
+  overview: string;
+  imageUrl: string | null;
+  year: number | null;
+  date: string | null;
+  statusLabel: string | null;
+  network: string | null;
+  genres: string[];
+  cast: string[];
+  runtime: number | null;
+  tmdbId: number | null;
+  local: LibraryItem | null;
+  episodes: EpisodeSummary[];
+  request: RequestState | null;
+  requestServiceReady: boolean;
+  releaseDates: ReleaseDates | null;
+  streamingProviders: string[];
+  viewingEntries: Array<{ title: string; watchedOn: string }>;
+  awardTags: string[];
+  awardsText: string | null;
+  ratings: Ratings;
+  collection: { name: string; tmdbId: number | null } | null;
+  hiddenFromDiscover: boolean;
+  links: { tmdb: string | null; imdb: string | null; wikipedia: string; manage: string | null };
 }

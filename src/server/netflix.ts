@@ -1,6 +1,7 @@
 import { parseNetflixExport, type NetflixDateOrder } from "../shared/netflix-csv";
 import { db } from "./db";
 import { cleanTitle } from "../shared/media";
+import { acceptsViewing, logViewing, recordEpisodeViewing } from "./history";
 
 const normalize = (text: string) => cleanTitle(text).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 export function importNetflix(csv: string, order: NetflixDateOrder = "auto") {
@@ -44,11 +45,20 @@ export function reconcileNetflix() {
       const matches = episodes.filter(e => number ? e.episode_number === Number(number[1]) : normalize(e.title) === normalize(seasonMatch[3]));
       if (matches.length === 1) {
         episodeId = matches[0].id;
-        db.prepare("UPDATE episodes SET watched = 1, watched_at = MAX(COALESCE(watched_at, ''), ?) WHERE id = ?").run(row.watched_on, episodeId);
+        const episode = db.prepare("SELECT unwatched_at FROM episodes WHERE id = ?").get(episodeId) as { unwatched_at: string | null };
+        // A Netflix date is a real viewing day, unless you un-ticked the episode afterwards.
+        if (acceptsViewing(episode.unwatched_at?.slice(0, 10) ?? null, row.watched_on)) recordEpisodeViewing(episodeId, item.id, row.watched_on, "netflix");
       }
     }
-    if (item.kind === "movie") db.prepare("UPDATE media_items SET watched = 1 WHERE id = ?").run(item.id);
-    db.prepare("UPDATE media_items SET last_watched_at = MAX(COALESCE(last_watched_at, ''), ?) WHERE id = ?").run(row.watched_on, item.id);
+    if (item.kind === "movie") {
+      const film = db.prepare("SELECT unwatched_at FROM media_items WHERE id = ?").get(item.id) as { unwatched_at: string | null };
+      if (acceptsViewing(film.unwatched_at?.slice(0, 10) ?? null, row.watched_on)) {
+        db.prepare("UPDATE media_items SET watched = 1, unwatched_at = NULL, want_to_watch = 0, last_watched_at = MAX(COALESCE(last_watched_at, ''), ?) WHERE id = ?").run(row.watched_on, item.id);
+        logViewing(item.id, null, row.watched_on, "netflix");
+      }
+    } else if (!episodeId) {
+      logViewing(item.id, null, row.watched_on, "netflix");
+    }
     db.prepare("UPDATE netflix_history SET media_item_id = ?, episode_id = ? WHERE id = ?").run(item.id, episodeId, row.id);
   }
 }

@@ -1,87 +1,152 @@
 # Watchlist
 
-## Server integrations and viewing history
+A private, self-hosted viewing history, calendar and discovery app for Jellyfin.
+Watchlist copies your library and watched state into its own SQLite database,
+adds broadcast dates, sport sessions and film release dates, and can request
+what you're missing through Seerr.
 
-Open **Settings → Server connections** to enter each Seerr, Sonarr and Radarr
-server URL and API key. Save each connection, then use **Test saved connections**.
-Keys are encrypted in `/data/watchlist.db` and are never returned to the browser.
-Leaving a key blank preserves it; **Remove saved key** clears it. Saving in the UI
-overrides that service's environment configuration, including after a restart.
+Two rules shape it:
 
-For file-based configuration instead, copy `.env.integrations.example` to
-`.env.integrations` and fill in the keys. This private file is ignored by Git and
-excluded from Docker builds. Local Compose reads it if present. For TrueNAS, you
-can supply an environment file instead of entering keys in Settings:
+- **A sync adds history but never silently erases it.** Titles removed from
+  Jellyfin stay as **History only**; un-ticking something sticks.
+- **Only real viewing gets a date.** Catching up on records never shows up as
+  "watched today".
+
+## What works
+
+- **TV, Films and Sport are separate** everywhere: Library tabs, calendar,
+  counts and filters. Sport is detected from its own Jellyfin library or from
+  Sportarr.
+- **Watching / Not watching** for shows and sport. Shows you're not watching
+  are hidden from Home, the calendar and Library unless you switch on
+  **Include shows I'm not watching** in Library.
+- **Films** have **Watched today**, **Seen before** (date unknown) and
+  **Want to watch**. Release dates of films you want or have requested appear
+  in the calendar.
+- **Watched dates mean something:**
+  - Ticking one episode records it as watched today.
+  - Marking a season or a whole show watched records the episodes with no date.
+  - Jellyfin playback keeps its real date. Jellyfin's own "mark played", which
+    stamps three or more episodes of a show in the same minute, is treated as
+    a bulk mark.
+  - Netflix CSV rows keep their viewing date.
+  - Every change can be undone from the toast that confirms it.
+- **Library**:
+  - search and sorting;
+  - tag chips for genres, decades, show status and awards;
+  - filters for progress, network or studio, language, country, age rating,
+    collection, availability and requests;
+  - a **Collections** view for films.
+
+  Your last tab, sort and options are remembered in the browser, and filters
+  are kept in the URL.
+- **Title card**:
+  - progress counts only episodes that have aired, e.g. "All 58 aired episodes
+    watched · 4 more announced";
+  - collapsible seasons, and race weekends for sport;
+  - ratings and awards;
+  - the title's collection;
+  - its place in your library or requests, in plain words.
+- **Calendar**: Agenda, Week and Month views, TV / Sport / Films chips, and a
+  sport-session filter (Practice, Qualifying, Sprint, Race).
+- **Discover**:
+  - rows built from what you watch: "Because you watch…", "More from BBC Two",
+    "More game shows", "Complete your film collections" and "New seasons
+    coming";
+  - trending and upcoming rows, and search;
+  - **Hide from Discover** for anything you don't want suggested.
+
+## Server connections
+
+Open **Settings → Server connections** to enter each service's URL and API key.
+**Save and test** checks the connection straight away.
+
+| Service | Used for |
+| --- | --- |
+| Seerr | Requests, search, discovery, cast, seasons and streaming services |
+| Sonarr | Which episodes are in your library, show status, network and language |
+| Radarr | Which films are in your library, collections, cinema, digital and disc release dates |
+| Sportarr | Sport events, rounds and sessions, with times |
+| OMDb | Awards text, IMDb, Rotten Tomatoes and Metacritic scores (key only, free tier allows 1,000 lookups a day) |
+
+Award tags (Oscar, BAFTA, Emmy and Golden Globe winners, Best Picture) also come
+from Wikidata, which needs no key.
+
+Keys are encrypted in `/data/watchlist.db` and never returned to the browser.
+Leaving a key blank keeps the saved one; **Remove saved key** clears it. Saving
+in the UI overrides that service's environment configuration.
+
+For file-based configuration, copy `.env.integrations.example` to
+`.env.integrations` and fill in the keys. The file is ignored by Git and
+excluded from Docker builds. When running without Docker, Watchlist reads it
+directly. On TrueNAS, supply it as an environment file and recreate the
+container after editing it:
 
 ```yaml
 env_file:
   - /mnt/ssd/app_data/watchlist-integrations.env
 ```
 
-Recreate the container after editing this file so it receives the new values.
-When running without Docker, Watchlist reads `.env.integrations` directly.
-Settings includes connection tests and a status refresh. Seerr requests use its
-configured default destination/profile; select seasons explicitly in title
-details. Sonarr/Radarr are queried for metadata only.
+## Requests
 
-When Seerr is connected, discovery, cast/synopsis details, season metadata and
-regional streaming-provider names use Seerr's read API. A separate TMDB token
-is optional and remains a fallback. The app shows Seerr's requested/processing/
-available state and disables duplicate requests, including at the server API.
-Requests still require pressing the request button in a title's detail dialog.
-Discover also searches Seerr's film/TV catalogue, with TMDB search available when
-using a direct TMDB token instead. Seerr discovery uses its server's default
-region; streaming-provider labels in details use Watchlist's selected country.
+The title card shows one plain-language state, for example "Requested · In
+cinemas since 15 Dec · no streaming or disc date announced yet" or "In library
+· Season 4 airing · 8 of 12 episodes so far". It offers at most one main
+action. Seasons you have already watched elsewhere are listed but not
+suggested. **Choose seasons** lets you pick any requestable season.
 
-Sonarr and Radarr refreshes cache identifiers, continuing/ended/released status,
-monitoring and file counts locally. Exact identifiers are preferred; title-only
-matches must be unique and agree on year when known. Sonarr episode metadata can
-resolve additional Netflix entries. Files on disk never imply an episode was
-watched. Refreshes retain previous metadata when a service is offline.
+**Cancel request** removes the request in Seerr and stops Radarr or Sonarr
+monitoring the title, so nothing more is downloaded. Files already in your
+library are kept.
 
-Import Netflix viewing-history CSVs in Settings. Entries are deduplicated by
-original title and viewing date. Only exact normalized title and episode matches
-update watched state; uncertain entries remain in the original-history list for
-review. Repeat imports are safe. This history lives in `/data` alongside the rest
-of the database; importing into your local Mac database does not transfer it to
-TrueNAS. Import the same CSV files in the TrueNAS app to populate that instance.
-The importer accepts quoted `Title,Date` files, ISO dates/`Start Time` exports,
-comma/semicolon/tab separators, UTF-8 and UTF-16 exports. Date order is inferred
-from unambiguous dates across the file; when every date is ambiguous it defaults
-to Netflix's month/day convention. Choose **Day / month / year** explicitly for
-such day-first files. Invalid rows identify their row number and the import is
-rolled back, so a failed upload cannot leave half a history imported.
-Blank-title records sometimes present in older downloads are skipped and their
-row numbers are reported in the import result.
+### Automatic requests
 
-Library cards provide separate interest and watched controls. “All aired watched”
-marks only episodes with a past broadcast timestamp/date; future and unknown-date
-episodes are excluded. “Not interested” removes a title from the calendar without
-removing its history. Title details allow individual episode corrections and
-recording titles watched on other services. Wikipedia links open a search so you
-can choose the right article; no Wikipedia API key is required for this link.
+Off by default. In **Settings → Automatic requests**, **Preview** lists what
+would be requested now; turning it on requests those and then checks again
+after every sync. It covers shows you're watching that are continuing or
+missing seasons:
 
-A private, self-hosted viewing history and broadcast calendar for Jellyfin. Watchlist copies library and watched-state data into its own SQLite database, enriches followed series with episode air dates from TVmaze, and can show trending/upcoming titles from TMDB.
+- the latest season, when it is announced or missing;
+- missing seasons after the first one you watched that still have episodes
+  you haven't seen.
 
-The core rule is deliberate: a sync can add watched history, but it does not silently erase history Jellyfin previously reported. Archiving or pausing a show also never deletes its record.
+Old seasons of long-running shows you only watch new episodes of are left
+alone. Each show's title card has a **Get new episodes automatically** switch,
+and every automatic request is logged in Settings. Setting a show to Not
+watching does not cancel anything.
 
-## What works
+## Netflix viewing history
 
-- Imports TV series, films, episodes, progress, posters, and provider IDs from a selected Jellyfin user.
-- Preserves titles removed from Jellyfin as **History only** records.
-- Separates **Following** / **Not interested** from watched/unwatched state.
-- Finds episode dates and times through the keyless [TVmaze API](https://www.tvmaze.com/api).
-- Shows popular and upcoming television and films with an optional TMDB read token.
-- Runs a configurable background sync and supports manual syncs.
-- Stores all personal viewing data locally in SQLite under `/data`.
-- Encrypts Jellyfin and TMDB credentials at rest with AES-256-GCM.
-- Offers optional single-user password protection and responsive desktop/mobile layouts.
+Import Netflix viewing-activity CSVs in **Settings → Netflix viewing history**.
+
+- Entries are deduplicated by title and date, so repeat imports are safe.
+- Only exact title and episode matches update watched state.
+- The importer accepts:
+  - quoted `Title,Date` files and ISO dates or `Start Time` exports;
+  - comma, semicolon and tab separators;
+  - UTF-8 and UTF-16 files.
+- Date order is inferred from unambiguous dates. When every date is ambiguous,
+  the importer uses Netflix's month/day order; choose **Day / month / year** for
+  day-first files.
+- A row that can't be read is reported by its number, and the whole import is
+  rolled back.
+- Rows without a title are skipped and listed.
+
+The history lives in `/data` with the rest of the database. Importing on one
+machine does not copy it to another.
 
 ## Privacy model
 
-Jellyfin credentials and the database stay on your server. TVmaze receives show identifiers/title searches needed to find schedules. TMDB, when enabled, receives generic discovery requests. Neither service receives your watched state, tracking status, or library history.
+Your viewing history never leaves your server.
 
-Poster images from Jellyfin are proxied through Watchlist so the Jellyfin API key is not exposed to the browser. TMDB images are loaded from TMDB's image CDN when discovery is enabled.
+- **TVmaze** receives show identifiers and title searches, to find schedules.
+- **Seerr, Sonarr, Radarr and Sportarr** are your own servers.
+- **TMDB** (directly or through Seerr) receives discovery and search requests.
+- **Wikidata and OMDb** receive the IMDb ids of titles in your library, to look
+  up awards and ratings.
+
+Jellyfin posters are proxied through Watchlist, so the Jellyfin key is not
+exposed to the browser.
 
 ## Run locally
 
@@ -93,7 +158,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Open `http://localhost:5173`. For a realistic sample library without a Jellyfin server:
+Open `http://localhost:5173`. For a sample library without a Jellyfin server:
 
 ```bash
 WATCHLIST_DEMO=1 npm run dev
@@ -133,19 +198,22 @@ In Jellyfin, open **Dashboard → Advanced → API Keys**, create a key named `W
 
 ### TMDB discovery (optional)
 
-Create a TMDB account and copy the **API Read Access Token** from the account API settings. Add it under Watchlist **Settings → TMDB discovery**. TMDB requires attribution for use of its API; the app includes the required user-facing notice. Review TMDB's terms before any public or commercial release.
+Only needed without Seerr. Create a TMDB account and copy the **API Read Access Token** from the account API settings. Add it under **Settings → TMDB**. TMDB requires attribution for use of its API; the app includes the required notice. Review TMDB's terms before any public or commercial release.
 
 ## Backups
 
 Back up the entire mounted `/data` directory, not only `watchlist.db`. It contains:
 
 - `watchlist.db` and its possible WAL/SHM companions;
-- `.secret-key`, which is required to decrypt saved provider credentials.
+- `.secret-key`, which is required to decrypt saved provider credentials;
+- `backups/`, where Watchlist saves a copy of the database before each schema upgrade (for example `watchlist-before-v1-<time>.db`).
 
 For a filesystem-level backup, stop the container first or take a snapshot of the complete dataset so the SQLite files are mutually consistent. Losing `.secret-key` does not remove viewing history, but saved API credentials will need to be entered again.
 
+To roll back an upgrade, stop the container and replace `watchlist.db` with the copy in `backups/`, removing any `watchlist.db-wal` and `watchlist.db-shm` files.
+
 ## Current scope
 
-Watchlist uses one household profile. It imports one Jellyfin user's state, does not send notifications, and does not write watched changes back to Jellyfin. Manual history and Netflix imports are stored locally. Existing paused/archived records are displayed as “Not interested.”
+Watchlist uses one household profile. It imports one Jellyfin user's state, does not send notifications, and does not write watched changes back to Jellyfin.
 
 No open-source licence has been selected yet. Add one before inviting outside contributions or distributing modified builds.
