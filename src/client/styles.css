@@ -507,3 +507,39 @@ main { width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* Discover shows one small collection at a time, without horizontal rails. */
+.discover-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.discover-controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.discover-controls label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; min-width: 150px; max-width: 100%; }
+.discover-controls select { max-width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); }
+.discover-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; max-width: 760px; }
+.discover-grid > * { min-width: 0; }
+.discover-pagination { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+@media (max-width: 600px) {
+  .discover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .discover-controls label { flex: 1; min-width: 130px; }
+}
+
+.people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; margin: 12px 0; }
+.person-card { min-width: 0; text-align: left; cursor: pointer; border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: var(--surface); display: flex; flex-direction: column; gap: 5px; }
+.person-card:hover { border-color: var(--lime); }
+.person-card img, .person-placeholder { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; background: var(--surface-3); }
+.person-placeholder { display: grid; place-items: center; font-size: 30px; color: var(--muted); }
+.person-card strong { font-size: 13px; }
+.person-card small { color: var(--muted); font-size: 11px; }
+.credits-panel h4, .episode-expanded h4 { margin: 16px 0 8px; }
+.credits-spoilers { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+.crew-department, .person-panel details { margin: 12px 0; }
+.credits-panel summary, .episode-expanded summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.person-header { display: flex; gap: 16px; align-items: center; margin: 16px 0; }
+.person-header img { width: 88px; border-radius: 10px; }
+.person-history { padding: 0; list-style: none; }
+.person-history li { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; border-bottom: 1px solid var(--line); padding: 12px 0; }
+.person-history span, .person-history small { font-size: 12px; color: var(--muted); }
+.episode-information { margin-top: 6px; }
+.episode-expanded { padding: 10px 0; }
+.episode-still { width: 100%; max-width: 480px; border-radius: 8px; }
+.episode > div { min-width: 0; }
+.person-panel p { white-space: pre-line; }
+.episode > .check { align-self: flex-start; margin-top: 3px; }

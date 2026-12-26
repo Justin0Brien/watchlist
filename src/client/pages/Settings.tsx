@@ -11,11 +11,16 @@ export function SettingsPage({ initial, onSave }: { initial: PublicSettings; onS
     <AutomaticRequests />
     <NetflixHistory />
     <GeneralSettings initial={initial} onSave={onSave} />
+    <SettingsSection icon={<Sparkles />} title="Credits" description="Metadata providers">
+      <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer"><img src="/tmdb-logo.svg" width="100" alt="TMDB" /></a>
+      <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      <p className="muted small">Cast, crew, biographies and episode details are provided by TMDB. Personal viewing matches are calculated on this server. Episode credits are loaded when you explore a title or episode.</p>
+    </SettingsSection>
     <SettingsSection icon={<ShieldCheck />} title="Privacy" description="What leaves this server">
       <ul className="plain-list">
         <li>Your viewing history is never sent anywhere.</li>
         <li>To find award winners, the IMDb ids of titles in your library are looked up on Wikidata and, if a key is set, OMDb.</li>
-        <li>Discovery and search go through your request service or TMDB, as before.</li>
+        <li>Discovery and search go through your request service or TMDB. Detailed credits and biographies send title, episode and person identifiers to TMDB; personal viewing matches are calculated locally.</li>
         <li>Before each database upgrade a backup is saved in the <code>backups</code> folder of your data directory.</li>
       </ul>
     </SettingsSection>
@@ -198,17 +203,36 @@ function NetflixHistory() {
 function GeneralSettings({ initial, onSave }: { initial: PublicSettings; onSave: (settings: PublicSettings) => void }) {
   const [form, setForm] = useState({ ...initial, jellyfinApiKey: "", tmdbToken: "" });
   const [users, setUsers] = useState<Array<{ id: string; name: string }>>([]);
+  const [loadingUsers, setLoadingUsers] = useState(Boolean(initial.jellyfinUrl && initial.jellyfinApiKeySet));
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const update = (name: string, value: string | number) => setForm((current) => ({ ...current, [name]: value }));
+  useEffect(() => {
+    if (!initial.jellyfinUrl || !initial.jellyfinApiKeySet) {
+      setLoadingUsers(false);
+      return;
+    }
+    let cancelled = false;
+    void send<JellyfinTestResult>("/settings/test-jellyfin", "POST", {
+      url: initial.jellyfinUrl,
+      userId: initial.jellyfinUserId || undefined,
+    }).then((result) => {
+      if (!cancelled) setUsers(result.users ?? []);
+    }).catch((reason) => {
+      if (!cancelled) setMessage({ text: `Could not load Jellyfin profiles: ${errorMessage(reason)}`, ok: false });
+    }).finally(() => {
+      if (!cancelled) setLoadingUsers(false);
+    });
+    return () => { cancelled = true; };
+  }, [initial.jellyfinApiKeySet, initial.jellyfinUrl, initial.jellyfinUserId]);
   const test = async () => {
-    setBusy(true); setMessage(null);
+    setBusy(true); setLoadingUsers(true); setMessage(null);
     try {
       const result = await send<JellyfinTestResult>("/settings/test-jellyfin", "POST", { url: form.jellyfinUrl, apiKey: form.jellyfinApiKey || undefined, userId: form.jellyfinUserId || undefined });
       setUsers(result.users ?? []);
       setMessage({ text: `Connected to ${result.serverName} ${result.serverVersion}`, ok: true });
     } catch (reason) { setMessage({ text: errorMessage(reason, "Connection failed"), ok: false }); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setLoadingUsers(false); }
   };
   const save = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setMessage(null);
@@ -224,14 +248,14 @@ function GeneralSettings({ initial, onSave }: { initial: PublicSettings; onSave:
     <SettingsSection icon={<Tv />} title="Jellyfin" description="Your library and what you have played">
       <div className="form-grid">
         <Field label="Server URL"><input value={form.jellyfinUrl} onChange={(event) => update("jellyfinUrl", event.target.value)} autoComplete="url" required /></Field>
-        <Field label="Viewing profile"><select value={form.jellyfinUserId} onChange={(event) => update("jellyfinUserId", event.target.value)} required>
-          {users.length ? users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>) : <option value={form.jellyfinUserId}>{form.jellyfinUserId ? "Current Jellyfin user" : "Test the connection to choose"}</option>}
+        <Field label="Viewing profile"><select value={form.jellyfinUserId} onChange={(event) => update("jellyfinUserId", event.target.value)} disabled={loadingUsers} required>
+          {users.length ? users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>) : <option value={form.jellyfinUserId}>{loadingUsers ? "Loading Jellyfin profiles…" : form.jellyfinUserId ? "Current Jellyfin user" : "Test the connection to choose"}</option>}
         </select></Field>
         <Field label={`API key${form.jellyfinApiKeySet ? " · saved" : ""}`}><input type="password" value={form.jellyfinApiKey} onChange={(event) => update("jellyfinApiKey", event.target.value)} placeholder={form.jellyfinApiKeySet ? "Leave blank to keep the saved key" : "Jellyfin API key"} autoComplete="new-password" /></Field>
         <div className="field"><span>&nbsp;</span><button type="button" className="button secondary" onClick={() => void test()} disabled={busy}><RefreshCw size={16} />Test connection</button></div>
       </div>
     </SettingsSection>
-    <SettingsSection icon={<Sparkles />} title="TMDB" description="Optional: search and discovery when no request service is connected">
+    <SettingsSection icon={<Sparkles />} title="TMDB" description="Detailed cast, crew, episode credits and biographies; also enables discovery without a request service">
       <Field label={`API read token${form.tmdbTokenSet ? " · saved" : ""}`} hint="Free for non-commercial use. TMDB is credited in the app.">
         <input type="password" value={form.tmdbToken} onChange={(event) => update("tmdbToken", event.target.value)} placeholder={form.tmdbTokenSet ? "Leave blank to keep the saved token" : "TMDB API read access token"} autoComplete="new-password" />
       </Field>

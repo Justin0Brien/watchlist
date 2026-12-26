@@ -25,7 +25,7 @@ interface TmdbPage {
   results: TmdbItem[];
 }
 
-function mapItem(item: TmdbItem, kind: "series" | "movie"): DiscoveryItem {
+export function mapItem(item: TmdbItem, kind: "series" | "movie"): DiscoveryItem {
   return {
     id: item.id,
     kind,
@@ -72,4 +72,10 @@ export async function fetchDiscovery(token: string, country: string): Promise<Di
     trendingMovies: trendingMovies.results.slice(0, 12).map((item) => mapItem(item, "movie")),
     upcomingMovies: upcomingMovies.results.slice(0, 12).map((item) => mapItem(item, "movie")),
   };
+}
+
+export async function browseTmdb(token: string, kind: "series" | "movie", filters: Record<string, string>): Promise<{ items: DiscoveryItem[]; totalPages: number }> {
+  const query = new URLSearchParams({ ...filters, language: "en-GB", include_adult: "false" });
+  const data = await fetchJson<TmdbPage & { total_pages: number }>(`${API}/discover/${kind === "series" ? "tv" : "movie"}?${query}`, { headers: { Authorization: `Bearer ${token}` } });
+  return { items: data.results.map(item => mapItem(item, kind)), totalPages: Math.min(500, data.total_pages) };
 }

@@ -47,13 +47,29 @@ Two rules shape it:
   - ratings and awards;
   - the title's collection;
   - its place in your library or requests, in plain words.
+- **Cast, crew and people** (TMDB read token required):
+  - photo cards with character names, guest appearances and crew jobs;
+  - whole-series aggregate credits, with a spoiler warning; the default TV
+    preview uses up to eight recently watched episodes instead;
+  - expandable episode synopses, stills, runtime, ratings and episode credits;
+  - person biographies, birth details, aliases, IMDb links and film/TV credits;
+  - local viewing-history matches for actors and crew, distinguishing confirmed
+    episode credits from watched shows with unverified appearances;
+  - metadata cached locally for seven days, plus a relational people/credits
+    index; unwatching an episode immediately removes it from confirmed matches.
+
 - **Calendar**: Agenda, Week and Month views, TV / Sport / Films chips, and a
   sport-session filter (Practice, Qualifying, Sprint, Race).
 - **Discover**:
   - rows built from what you watch: "Because you watch…", "More from BBC Two",
     "More game shows", "Complete your film collections" and "New seasons
     coming";
-  - trending and upcoming rows, and search;
+  - separate For you, TV shows, Films and By source browsing areas;
+  - four-title grids with More / Previous controls, rather than horizontal rails;
+  - popular, latest and highest-rated sorting, with released / upcoming filters;
+  - originating networks including Netflix, Apple TV, Hulu, Disney+, Paramount+,
+    Prime Video, BBC One and BBC Two (not regional streaming availability);
+  - search;
   - **Hide from Discover** for anything you don't want suggested.
 
 ## Server connections
@@ -142,6 +158,8 @@ Your viewing history never leaves your server.
 - **TVmaze** receives show identifiers and title searches, to find schedules.
 - **Seerr, Sonarr, Radarr and Sportarr** are your own servers.
 - **TMDB** (directly or through Seerr) receives discovery and search requests.
+  Detailed credits send title, episode and person identifiers directly to TMDB.
+  Your viewing-history matches are calculated locally.
 - **Wikidata and OMDb** receive the IMDb ids of titles in your library, to look
   up awards and ratings.
 
@@ -192,13 +210,21 @@ TrueNAS SCALE 24.10 and later accepts Docker Compose YAML for custom apps.
 
 The host port `30089` is intentionally easy to change. The container always listens on `8787`.
 
+### Automatic updates on TrueNAS
+
+For TrueNAS Community Edition 25.04.2.6, follow
+[the one-time automatic update setup](deploy/truenas-auto-update.md). A scheduled
+task checks for changed images and redeploys Watchlist through TrueNAS, without
+opening the YAML editor after every GitHub build.
+
 ### Jellyfin API key
 
 In Jellyfin, open **Dashboard → Advanced → API Keys**, create a key named `Watchlist`, and paste it into the setup screen. The key must be able to list users and read the selected user's library. Watchlist does not write to Jellyfin.
 
 ### TMDB discovery (optional)
 
-Only needed without Seerr. Create a TMDB account and copy the **API Read Access Token** from the account API settings. Add it under **Settings → TMDB**. TMDB requires attribution for use of its API; the app includes the required notice. Review TMDB's terms before any public or commercial release.
+Needed for detailed cast, crew, episode and person information, even when Seerr
+is connected. It also enables discovery without Seerr. Create a TMDB account and copy the **API Read Access Token** from the account API settings. Add it under **Settings → TMDB**. TMDB requires attribution for use of its API; the app includes the required notice. Review TMDB's terms before any public or commercial release.
 
 ## Backups
 

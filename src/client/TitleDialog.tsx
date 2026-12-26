@@ -1,3 +1,4 @@
+import { CreditsPanel, EpisodeInformation } from "./credits";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bookmark, BookmarkCheck, Check, ChevronDown, EyeOff, ExternalLink, Plus, RotateCcw, X } from "lucide-react";
 import { api, errorMessage, send } from "./api";
@@ -69,8 +70,10 @@ export function TitleDialog({ kind, id, library, onClose }: { kind: MediaKind; i
         </div>
 
         {local?.historyOnly && <p className="detail-note">Not in your library any more. It is kept here because you have watched it.</p>}
+        {data.tagline && <p className="muted"><em>{data.tagline}</em></p>}
         {data.overview && <p className="detail-overview">{data.overview}</p>}
         <Facts data={data} />
+        {tmdbKind && data.tmdbId && <CreditsPanel key={`${tmdbKind}-${data.tmdbId}`} kind={tmdbKind} id={data.tmdbId} />}
 
         {data.kind === "series" && local && data.episodes.length > 0 && <SeriesProgress item={local} episodes={data.episodes} busy={busy} run={run} />}
         {data.kind === "series" && !local && tmdbKind && data.tmdbId && data.date && new Date(data.date).getTime() < Date.now() && <section className="dialog-section">
@@ -187,12 +190,16 @@ function Facts({ data }: { data: TitleDetails }) {
   ].filter(Boolean);
   const rows: Array<[string, ReactNode]> = [];
   if (data.awardTags.length || data.awardsText) rows.push(["Awards", <>{data.awardTags.map((tag) => <Chip key={tag} tone="info" className="small">{tag}</Chip>)}{data.awardsText && <span className="muted"> {data.awardsText}</span>}</>]);
+  if (data.runtime) rows.push(["Runtime", `${data.runtime} min${data.kind === "series" ? " per episode" : ""}`]);
+  if (data.originalLanguage) rows.push(["Language", data.originalLanguage]);
+  if (data.countries.length) rows.push(["Country", data.countries.join(", ")]);
+  if (data.productionCompanies.length) rows.push(["Production", data.productionCompanies.join(", ")]);
   if (ratings.length) rows.push(["Ratings", ratings.join(" · ")]);
   if (releases?.length) rows.push(["Release", releases.join(" · ")]);
   // "Netflix Standard with Ads" is just Netflix.
   const providers = data.streamingProviders.filter((name) => !data.streamingProviders.some((other) => other !== name && name.startsWith(other)));
   if (providers.length) rows.push(["Streaming", providers.join(", ")]);
-  if (data.cast.length) rows.push(["Cast", data.cast.join(", ")]);
+
   if (!rows.length) return null;
   return <dl className="facts">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
@@ -282,6 +289,7 @@ function EpisodeRow({ episode, label, title, busy, run, sport = false }: { episo
     <div>
       <strong><span className="episode-number">{label}</span>{title}</strong>
       <small>{notes.join(" · ")}</small>
+      {!sport && <EpisodeInformation id={episode.id} watched={episode.watched} overview={episode.overview} />}
     </div>
   </div>;
 }

@@ -266,6 +266,10 @@ export interface AutoRequestCandidate {
 }
 
 export interface TitleDetails {
+  tagline: string | null;
+  productionCompanies: string[];
+  countries: string[];
+  originalLanguage: string | null;
   kind: MediaKind;
   title: string;
   overview: string;
@@ -291,4 +295,41 @@ export interface TitleDetails {
   collection: { name: string; tmdbId: number | null } | null;
   hiddenFromDiscover: boolean;
   links: { tmdb: string | null; imdb: string | null; wikipedia: string; manage: string | null };
+}
+
+export interface PersonCredit {
+  id: number;
+  name: string;
+  imageUrl: string | null;
+  roles: string[];
+  department: string | null;
+  guest: boolean;
+}
+export interface CreditsData {
+  cast: PersonCredit[];
+  crew: PersonCredit[];
+  note: string;
+}
+export interface EpisodeDetailsData {
+  title: string;
+  overview: string;
+  imageUrl: string | null;
+  date: string | null;
+  runtime: number | null;
+  rating: number | null;
+  credits: CreditsData;
+}
+export interface PersonDetailsData {
+  id: number;
+  name: string;
+  imageUrl: string | null;
+  biography: string;
+  birthday: string | null;
+  deathday: string | null;
+  birthplace: string | null;
+  knownFor: string | null;
+  aliases: string[];
+  imdbId: string | null;
+  filmography: Array<DiscoveryItem & { roles: string[] }>;
+  history: Array<{ localId: number; kind: "series" | "movie"; title: string; roles: string[]; lastWatched: string | null; verified: boolean; episodes: number }>;
 }

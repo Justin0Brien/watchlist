@@ -284,6 +284,22 @@ const migrations: Migration[] = [
       `);
     },
   },
+  {
+    name: "people and episode credits",
+    run(db) {
+      db.exec(`
+        CREATE TABLE metadata_cache (key TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL);
+        CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT NOT NULL, image_url TEXT);
+        CREATE TABLE credits (
+          source_key TEXT NOT NULL, person_id INTEGER NOT NULL REFERENCES people(id),
+          kind TEXT NOT NULL, tmdb_id INTEGER NOT NULL, season INTEGER NOT NULL DEFAULT -1,
+          episode INTEGER NOT NULL DEFAULT -1, credit_type TEXT NOT NULL, role TEXT NOT NULL,
+          PRIMARY KEY(source_key, person_id, credit_type, role)
+        );
+        CREATE INDEX idx_credits_person ON credits(person_id, kind, tmdb_id, season, episode);
+      `);
+    },
+  },
 ];
 
 export const schemaVersion = migrations.length;

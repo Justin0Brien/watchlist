@@ -1,8 +1,10 @@
+import { titleCredits, episodeDetails, personDetails } from "./people";
+import { discoveryFilters, discoverySources } from "../shared/discovery";
 import { Readable } from "node:stream";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import { login, logout, isAuthenticated, requireAuth } from "./auth";
-import { fetchDiscovery, searchTmdb } from "./tmdb";
+import { browseTmdb, fetchDiscovery, searchTmdb } from "./tmdb";
 import { testJellyfin, proxyJellyfinImage } from "./jellyfin";
 import { getDashboard, getLastSync, getMedia, listCalendar, listMedia, updateMedia } from "./repository";
 import { getPrivateSettings, getPublicSettings, setSetting } from "./settings";
@@ -10,7 +12,7 @@ import { isSyncing, startSync } from "./sync";
 import { collectionDetails, recordExternalWatched, setDiscoverHidden, titleDetails, trackExternal } from "./details";
 import { integration, publicIntegrations, saveIntegration, services, syncArrStatus, testIntegrations } from "./integrations";
 import { importNetflix, listNetflixHistory, netflixSummary } from "./netflix";
-import { refreshRequestCache, searchSeerr, seerrDiscovery } from "./seerr";
+import { browseSeerr, refreshRequestCache, searchSeerr, seerrDiscovery } from "./seerr";
 import { restoreHistory, setEpisodesWatched, setFilmWatched } from "./history";
 import {
   autoRequestCandidates, autoRequestLog, autoRequestsEnabled, cancelRequest, requestTitle, retryRequest, runAutoRequests, setAutoRequestsEnabled,
@@ -84,6 +86,16 @@ api.post("/history/netflix", (request, response) => {
     response.json(importNetflix(parsed.data.csv, parsed.data.dateOrder));
   } catch (error) { response.status(400).json({ error: error instanceof Error ? error.message : "Netflix import failed" }); }
 });
+
+api.get("/credits/:kind/:id", handle(async (request, response) => {
+  response.json(await titleCredits(parse(titleKind, request.params.kind), parse(positiveId, request.params.id), request.query.all === "1"));
+}));
+api.get("/episodes/:id/details", handle(async (request, response) => {
+  response.json(await episodeDetails(parse(positiveId, request.params.id)));
+}));
+api.get("/people/:id", handle(async (request, response) => {
+  response.json(await personDetails(parse(positiveId, request.params.id)));
+}));
 
 // Title details: library ids with ?library=1, otherwise TMDB ids.
 api.get("/details/:kind/:id", handle(async (request, response) => {
@@ -275,6 +287,24 @@ api.get("/discover", handle(async (_request, response) => {
     return response.json({ providerReady: false, trendingShows: [], upcomingShows: [], trendingMovies: [], upcomingMovies: [] });
   }
   response.json(await fetchDiscovery(settings.tmdbToken, settings.country));
+}));
+api.get("/discover/browse", handle(async (request, response) => {
+  const options = parse(z.object({
+    kind: titleKind, sort: z.enum(["popular", "latest", "rating"]).default("popular"),
+    period: z.enum(["released", "upcoming"]).default("released"),
+    source: positiveId.optional(), page: z.coerce.number().int().min(1).max(500).default(1),
+  }).refine(value => !value.source || (value.kind === "series" && discoverySources.some(source => source.id === value.source))), request.query);
+  const settings = getPrivateSettings();
+  const today = new Date().toISOString().slice(0, 10);
+  const horizon = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+  let result;
+  if (integration("seerr").key) {
+    try { result = await browseSeerr(options.kind, discoveryFilters(options, today, horizon, true)); }
+    catch (error) { if (!settings.tmdbToken) throw error; }
+  }
+  if (!result && settings.tmdbToken) result = await browseTmdb(settings.tmdbToken, options.kind, discoveryFilters(options, today, horizon));
+  if (!result) throw new HttpError("Connect discovery in Settings", 400);
+  response.json({ ...result, items: withoutHidden(result.items) });
 }));
 api.get("/discover/for-you", handle(async (_request, response) => { response.json(await personalDiscovery()); }));
 

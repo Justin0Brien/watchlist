@@ -21,6 +21,7 @@ async function remoteTitle(kind: TitleKind, tmdbId: number): Promise<SeerrTitle 
   if (!token) return null;
   const raw = await fetchJson<Record<string, any>>(`https://api.themoviedb.org/3/${kind === "series" ? "tv" : "movie"}/${tmdbId}?append_to_response=credits,external_ids,release_dates&language=en-GB`, { headers: { Authorization: `Bearer ${token}` } });
   return {
+    runtime: raw.runtime, episodeRunTime: raw.episode_run_time, tagline: raw.tagline, productionCompanies: raw.production_companies, productionCountries: raw.production_countries,
     id: raw.id, title: raw.title, name: raw.name, overview: raw.overview, posterPath: raw.poster_path, backdropPath: raw.backdrop_path,
     releaseDate: raw.release_date, firstAirDate: raw.first_air_date, status: raw.status, genres: raw.genres, networks: raw.networks,
     seasons: raw.seasons?.map((season: any) => ({ seasonNumber: season.season_number, name: season.name, episodeCount: season.episode_count, airDate: season.air_date })),
@@ -76,8 +77,12 @@ export async function titleDetails(kind: MediaKind, id: number, library = false)
     statusLabel,
     network: remote?.networks?.[0]?.name ?? local?.network ?? null,
     genres: (remote?.genres ?? []).map((genre) => genre.name).slice(0, 4),
-    cast: (remote?.credits?.cast ?? []).slice(0, 8).map((member) => member.name),
-    runtime: null,
+    cast: actualKind === "movie" ? (remote?.credits?.cast ?? []).slice(0, 8).map((member) => member.name) : [],
+    runtime: remote?.runtime ?? remote?.episodeRunTime?.[0] ?? null,
+    tagline: remote?.tagline ?? null,
+    productionCompanies: remote?.productionCompanies?.map(company => company.name) ?? [],
+    countries: remote?.productionCountries?.map(country => country.name) ?? [],
+    originalLanguage: languageName(remote?.originalLanguage),
     tmdbId,
     local,
     episodes,

@@ -35,6 +35,7 @@ export interface SeerrTitle {
   voteAverage?: number; voteCount?: number; video?: boolean; status?: string; originCountry?: string[]; inProduction?: boolean; originalLanguage?: string;
   genres?: Array<{ id?: number; name: string }>;
   seasons?: Array<{ seasonNumber: number; name: string; episodeCount?: number; airDate?: string | null }>;
+  runtime?: number; episodeRunTime?: number[]; tagline?: string; productionCompanies?: Array<{ name: string }>;
   credits?: { cast?: Array<{ name: string }> };
   externalIds?: { tvdbId?: number; imdbId?: string };
   networks?: Array<{ id: number; name: string }>;
@@ -200,4 +201,9 @@ export async function seerrDiscoverTv(params: Record<string, string>, pages = 1)
 }
 export async function seerrCollection(id: number) {
   return serviceJson<{ id: number; name: string; parts: SeerrTitle[] }>("seerr", `/api/v1/collection/${id}?language=en-GB`);
+}
+
+export async function browseSeerr(kind: TitleKind, filters: Record<string, string>) {
+  const data = await serviceJson<Page & { totalPages: number }>("seerr", `/api/v1/discover/${kind === "series" ? "tv" : "movies"}?${new URLSearchParams(filters)}`);
+  return { items: data.results.map(item => mapSeerrItem(item, kind)), totalPages: Math.min(500, data.totalPages) };
 }
