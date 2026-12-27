@@ -1,3 +1,4 @@
+import { cachedDiscovery } from "./discovery-cache";
 import { db } from "./db";
 import { getPrivateSettings } from "./settings";
 import { fetchJson, HttpError } from "./http";
@@ -9,7 +10,10 @@ import { setEpisodesWatched, setFilmWatched } from "./history";
 import { cleanTitle, seriesState, seriesStateLabel } from "../shared/media";
 import type { CollectionDetails, LibraryItem, MediaKind, TitleDetails, TrackingStatus } from "../shared/types";
 
-async function remoteTitle(kind: TitleKind, tmdbId: number): Promise<SeerrTitle | null> {
+export function remoteTitle(kind: TitleKind, tmdbId: number): Promise<SeerrTitle | null> {
+  return cachedDiscovery(`title:${kind}:${tmdbId}`, () => fetchRemoteTitle(kind, tmdbId), 60 * 60_000);
+}
+async function fetchRemoteTitle(kind: TitleKind, tmdbId: number): Promise<SeerrTitle | null> {
   if (integration("seerr").key) {
     try {
       const title = await seerrTitle(kind, tmdbId);

@@ -1,3 +1,4 @@
+import { cachedTitle, fetchTitle, clearTitlePrefetch } from "./title-prefetch";
 import { CreditsPanel, EpisodeInformation } from "./credits";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bookmark, BookmarkCheck, Check, ChevronDown, EyeOff, ExternalLink, Plus, RotateCcw, X } from "lucide-react";
@@ -9,28 +10,29 @@ import {
 } from "./ui";
 import { markEpisode, markEpisodes, markExternal, markFilm } from "./watch";
 import { canWatch, hasAired } from "../shared/media";
-import type { CollectionDetails, EpisodeSummary, LibraryItem, MediaKind, RequestState, SeasonAvailability, TitleDetails } from "../shared/types";
+import type { CollectionDetails, DiscoveryItem, EpisodeSummary, LibraryItem, MediaKind, RequestState, SeasonAvailability, TitleDetails } from "../shared/types";
 
 type Run = (name: string, action: () => Promise<unknown>) => Promise<void>;
 
-export function TitleDialog({ kind, id, library, onClose }: { kind: MediaKind; id: number; library: boolean; onClose: () => void }) {
+export function TitleDialog({ kind, id, library, onClose, inline = false, preview }: { kind: MediaKind; id: number; library: boolean; onClose: () => void; inline?: boolean; preview?: DiscoveryItem }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [data, setData] = useState<TitleDetails | null>(null);
+  const [data, setData] = useState<TitleDetails | null>(() => cachedTitle(kind, id, library));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // Once a title has a library record, keep using it (e.g. after "Watch this show" from Discover).
   const [target, setTarget] = useState({ kind, id, library });
 
-  const load = useCallback(() => api<TitleDetails>(`/details/${target.kind}/${target.id}?library=${target.library ? 1 : 0}`)
+  const load = useCallback((fresh = false) => fetchTitle(target.kind, target.id, target.library, fresh)
     .then((details) => { setData(details); setError(null); })
     .catch((reason) => setError(errorMessage(reason, "Could not load this title"))), [target]);
   useEffect(() => {
+    if (inline) return;
     const element = dialog.current!;
     if (!element.open) element.showModal();
     return () => element.close();
-  }, []);
+  }, [inline]);
   useEffect(() => { void load(); }, [load]);
-  useHistoryChanged(useCallback(() => { void load(); }, [load]));
+  useHistoryChanged(useCallback(() => { clearTitlePrefetch(); void load(true); }, [load]));
 
   const run: Run = async (name, action) => {
     setBusy(name); setError(null);
@@ -44,13 +46,15 @@ export function TitleDialog({ kind, id, library, onClose }: { kind: MediaKind; i
 
   const local = data?.local ?? null;
   const tmdbKind = data && data.kind !== "sport" ? data.kind : null;
-  return <dialog ref={dialog} aria-label={data?.title ?? "Title details"} className="title-dialog" onCancel={onClose} onClick={(event) => { if (event.target === dialog.current) onClose(); }}>
+  const content = <>
     <div className="dialog-bar">
-      <span className="dialog-bar-title">{data?.title}</span>
+      <span className="dialog-bar-title">{data?.title ?? preview?.title}</span>
       <button className="icon-button dialog-close" onClick={onClose} aria-label="Close"><X size={20} /></button>
     </div>
     <div className="dialog-body">
-      {!data && !error && <LoadingBlock />}
+      {!data && preview && <div className="inline-preview"><h3>{preview.title}</h3><p className="muted">{[preview.date?.slice(0, 4), preview.rating && `★ ${preview.rating}`].filter(Boolean).join(" · ")}</p><p>{preview.overview || "No synopsis available yet."}</p></div>}
+      {!data && !error && <LoadingBlock label="Loading library status and further details…" />}
+      {error && <button className="text-button" onClick={() => void load(true)}>Try again</button>}
       {error && <InlineError message={error} />}
       {data && <>
         <header className="detail-hero">
@@ -109,8 +113,10 @@ export function TitleDialog({ kind, id, library, onClose }: { kind: MediaKind; i
         </footer>
       </>}
     </div>
-    <ToastHost inDialog />
-  </dialog>;
+    {!inline && <ToastHost inDialog />}
+  </>;
+  return inline ? <section className="inline-title" aria-label={`Details for ${data?.title ?? preview?.title ?? "title"}`}>{content}</section>
+    : <dialog ref={dialog} aria-label={data?.title ?? "Title details"} className="title-dialog" onCancel={onClose} onClick={event => { if (event.target === dialog.current) onClose(); }}>{content}</dialog>;
 }
 
 function AvailabilityChip({ data }: { data: TitleDetails }) {

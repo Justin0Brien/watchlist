@@ -1,3 +1,4 @@
+import { rememberDiscovery } from "./discovery-cache";
 import { serviceJson, serviceSend, cachedAvailability } from "./integrations";
 import type { Availability, DiscoveryData, DiscoveryItem } from "../shared/types";
 import { HttpError } from "./http";
@@ -75,6 +76,7 @@ const path = (kind: TitleKind) => kind === "series" ? "tv" : "movie";
 export async function seerrTitle(kind: TitleKind, id: number) {
   const title = await serviceJson<SeerrTitle>("seerr", `/api/v1/${path(kind)}/${id}?language=en-GB`);
   cacheTmdb(kind, title);
+  rememberDiscovery(`title:${kind}:${id}`, title);
   return title;
 }
 

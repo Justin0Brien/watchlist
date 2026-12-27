@@ -1,10 +1,12 @@
+import { cachedDiscovery } from "./discovery-cache";
+import { discoveryOverview, discoveryBrowse, discoveryPersonal } from "./discovery-feed";
 import { titleCredits, episodeDetails, personDetails } from "./people";
-import { discoveryFilters, discoverySources } from "../shared/discovery";
+import { discoverySources } from "../shared/discovery";
 import { Readable } from "node:stream";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import { login, logout, isAuthenticated, requireAuth } from "./auth";
-import { browseTmdb, fetchDiscovery, searchTmdb } from "./tmdb";
+import { searchTmdb } from "./tmdb";
 import { testJellyfin, proxyJellyfinImage } from "./jellyfin";
 import { getDashboard, getLastSync, getMedia, listCalendar, listMedia, updateMedia } from "./repository";
 import { getPrivateSettings, getPublicSettings, setSetting } from "./settings";
@@ -12,13 +14,13 @@ import { isSyncing, startSync } from "./sync";
 import { collectionDetails, recordExternalWatched, setDiscoverHidden, titleDetails, trackExternal } from "./details";
 import { integration, publicIntegrations, saveIntegration, services, syncArrStatus, testIntegrations } from "./integrations";
 import { importNetflix, listNetflixHistory, netflixSummary } from "./netflix";
-import { browseSeerr, refreshRequestCache, searchSeerr, seerrDiscovery } from "./seerr";
+import { refreshRequestCache, searchSeerr } from "./seerr";
 import { restoreHistory, setEpisodesWatched, setFilmWatched } from "./history";
 import {
   autoRequestCandidates, autoRequestLog, autoRequestsEnabled, cancelRequest, requestTitle, retryRequest, runAutoRequests, setAutoRequestsEnabled,
 } from "./requests";
 import { syncSportarr } from "./sport";
-import { clearDiscoveryCache, personalDiscovery, withoutHidden } from "./discover";
+import { clearDiscoveryCache, withoutHidden } from "./discover";
 import { db } from "./db";
 import { HttpError } from "./http";
 import { sectionKinds, type Section } from "../shared/types";
@@ -48,10 +50,13 @@ api.use(requireAuth);
 api.get("/search", handle(async (request, response) => {
   const query = typeof request.query.q === "string" ? request.query.q.trim().slice(0, 200) : "";
   if (!query) return response.json([]);
-  if (integration("seerr").key) return response.json(withoutHidden(await searchSeerr(query)));
-  const token = getPrivateSettings().tmdbToken;
-  if (!token) return response.status(400).json({ error: "Connect Seerr or TMDB to search" });
-  response.json(await searchTmdb(token, query));
+  const results = await cachedDiscovery(`search:${query}`, async () => {
+    if (integration("seerr").key) return searchSeerr(query);
+    const token = getPrivateSettings().tmdbToken;
+    if (!token) throw new HttpError("Connect Seerr or TMDB to search", 400);
+    return searchTmdb(token, query);
+  });
+  response.json(withoutHidden(results));
 }));
 
 api.get("/integrations", handle(async (_request, response) => { response.json(await testIntegrations()); }));
@@ -271,42 +276,16 @@ api.post("/sync", (_request, response) => {
 });
 api.get("/sync/status", (_request, response) => response.json({ syncing: isSyncing(), lastSync: getLastSync() }));
 
-api.get("/discover", handle(async (_request, response) => {
-  const settings = getPrivateSettings();
-  if (integration("seerr").key) {
-    try {
-      const data = await seerrDiscovery();
-      return response.json({
-        ...data,
-        trendingShows: withoutHidden(data.trendingShows), upcomingShows: withoutHidden(data.upcomingShows),
-        trendingMovies: withoutHidden(data.trendingMovies), upcomingMovies: withoutHidden(data.upcomingMovies),
-      });
-    } catch (error) { if (!settings.tmdbToken) throw error; }
-  }
-  if (!settings.tmdbToken) {
-    return response.json({ providerReady: false, trendingShows: [], upcomingShows: [], trendingMovies: [], upcomingMovies: [] });
-  }
-  response.json(await fetchDiscovery(settings.tmdbToken, settings.country));
-}));
+api.get("/discover", handle(async (_request, response) => { response.json(await discoveryOverview()); }));
 api.get("/discover/browse", handle(async (request, response) => {
   const options = parse(z.object({
     kind: titleKind, sort: z.enum(["popular", "latest", "rating"]).default("popular"),
     period: z.enum(["released", "upcoming"]).default("released"),
     source: positiveId.optional(), page: z.coerce.number().int().min(1).max(500).default(1),
   }).refine(value => !value.source || (value.kind === "series" && discoverySources.some(source => source.id === value.source))), request.query);
-  const settings = getPrivateSettings();
-  const today = new Date().toISOString().slice(0, 10);
-  const horizon = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
-  let result;
-  if (integration("seerr").key) {
-    try { result = await browseSeerr(options.kind, discoveryFilters(options, today, horizon, true)); }
-    catch (error) { if (!settings.tmdbToken) throw error; }
-  }
-  if (!result && settings.tmdbToken) result = await browseTmdb(settings.tmdbToken, options.kind, discoveryFilters(options, today, horizon));
-  if (!result) throw new HttpError("Connect discovery in Settings", 400);
-  response.json({ ...result, items: withoutHidden(result.items) });
+  response.json(await discoveryBrowse(options));
 }));
-api.get("/discover/for-you", handle(async (_request, response) => { response.json(await personalDiscovery()); }));
+api.get("/discover/for-you", handle(async (_request, response) => { response.json(await discoveryPersonal()); }));
 
 api.get("/images/jellyfin/:itemId/:type", handle(async (request, response) => {
   const settings = getPrivateSettings();

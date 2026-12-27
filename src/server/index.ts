@@ -1,3 +1,4 @@
+import { startDiscoveryWarmer } from "./discovery-feed";
 import path from "node:path";
 import express from "express";
 import compression from "compression";
@@ -52,9 +53,11 @@ const server = app.listen(config.port, "0.0.0.0", () => {
   console.log(`Watchlist is listening on http://0.0.0.0:${config.port}`);
 });
 const stopScheduler = startSyncScheduler();
+const stopDiscoveryWarmer = startDiscoveryWarmer();
 
 function shutdown() {
   stopScheduler();
+  stopDiscoveryWarmer();
   server.close(() => process.exit(0));
 }
 process.on("SIGTERM", shutdown);

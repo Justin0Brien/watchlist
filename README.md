@@ -64,11 +64,20 @@ Two rules shape it:
   - rows built from what you watch: "Because you watch…", "More from BBC Two",
     "More game shows", "Complete your film collections" and "New seasons
     coming";
-  - separate For you, TV shows, Films and By source browsing areas;
-  - four-title grids with More / Previous controls, rather than horizontal rails;
-  - popular, latest and highest-rated sorting, with released / upcoming filters;
+  - an All view with multiple collapsible sections, plus For you, TV shows,
+    Films and By source views;
+  - four cards per section, with More appending four and Show fewer restoring
+    the preview; four columns on desktop and two on mobile, without horizontal rails;
+  - titles expand below their grid row with an immediate synopsis and the same
+    tracking, requests and credits controls as the title dialog;
+  - popular, latest and highest-rated catalogue sorting, with separate released
+    and upcoming sections;
+  - persistent catalogue and title metadata caches, immediate stale reads with
+    background refresh, and background prefetching at startup and every 30 minutes;
   - originating networks including Netflix, Apple TV, Hulu, Disney+, Paramount+,
     Prime Video, BBC One and BBC Two (not regional streaming availability);
+  - sections load independently and near the viewport; the first uncached fetch
+    still depends on the provider, while later visits reuse stored results;
   - search;
   - **Hide from Discover** for anything you don't want suggested.
 

@@ -543,3 +543,26 @@ main { width: 100%; }
 .episode > div { min-width: 0; }
 .person-panel p { white-space: pre-line; }
 .episode > .check { align-self: flex-start; margin-top: 3px; }
+
+/* Discover expands in the document flow; every section has a finite grid. */
+.discover-page .discover-grid { max-width: none; }
+.discover-group { margin: 24px 0; }
+.discover-group > summary { cursor: pointer; font-size: 20px; font-weight: 700; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.discover-section { padding: 18px 0 24px; border-bottom: 1px solid var(--line); }
+.discover-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.discover-section-heading h2 { margin: 0; font-size: 16px; }
+.discover-section-heading h2 button { padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.discover-more { margin-top: 16px; }
+.discover-grid .tile.expanded { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime); }
+.discover-inline { grid-column: 1 / -1; min-width: 0; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); }
+.inline-title { width: 100%; min-width: 0; }
+.inline-title .dialog-bar { position: static; }
+.inline-title .dialog-body { max-height: none; overflow: visible; }
+.inline-title .tile-row { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; margin: 0; }
+.inline-preview p { line-height: 1.6; }
+@media (max-width: 600px) {
+  .inline-title .tile-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .inline-title .dialog-body { padding: 16px; }
+}
+.inline-title .detail-hero { display: block; }
+.inline-title .detail-hero > img, .inline-title .detail-hero > .poster { display: none; }

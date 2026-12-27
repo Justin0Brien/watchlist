@@ -28,14 +28,14 @@ const availabilityChip: Record<NonNullable<Availability>, { label: string; tone:
   blocked: null,
 };
 
-export function DiscoveryCard({ item }: { item: DiscoveryItem | CollectionPart }) {
+export function DiscoveryCard({ item, onSelect, expanded, controls, onPrefetch }: { item: DiscoveryItem | CollectionPart; onSelect?: () => void; expanded?: boolean; controls?: string; onPrefetch?: () => void }) {
   const open = useOpenTitle();
   const part = "localId" in item ? item : null;
   const chip = part?.watched ? { label: "Watched", tone: "good" as Tone }
     : part?.wantToWatch && item.availability !== "in_library" ? { label: "Want to watch", tone: "info" as Tone }
       : item.availability ? availabilityChip[item.availability] : null;
   const year = item.date ? item.date.slice(0, 4) : "TBA";
-  return <button className="tile discovery" onClick={() => open(part?.localId ? { kind: "movie", id: part.localId, library: true } : { kind: item.kind, id: item.id, library: false })} aria-label={`Details for ${item.title}`}>
+  return <button className={`tile discovery ${expanded ? "expanded" : ""}`} aria-expanded={expanded} aria-controls={controls} onMouseEnter={onPrefetch} onFocus={onPrefetch} onClick={() => onSelect ? onSelect() : open(part?.localId ? { kind: "movie", id: part.localId, library: true } : { kind: item.kind, id: item.id, library: false })} aria-label={`Details for ${item.title}`}>
     <div className="tile-poster">
       <Poster item={item} />
       {chip && <Chip tone={chip.tone} className="on-poster">{chip.label}</Chip>}

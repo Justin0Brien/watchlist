@@ -107,8 +107,9 @@ export async function personalDiscovery(): Promise<DiscoveryRow[]> {
 
   // 1. Because you watch …
   const seeds = seedShows(12);
-  for (const seed of seeds.slice(0, 3)) {
-    const recommendations = await settle(seerrRecommendations("series", Number(seed.tmdb_id)));
+  const seedRecommendations = await Promise.all(seeds.slice(0, 3).map(seed => settle(seerrRecommendations("series", Number(seed.tmdb_id)))));
+  for (const [index, seed] of seeds.slice(0, 3).entries()) {
+    const recommendations = seedRecommendations[index];
     const items = fresh(recommendations ?? [], "series");
     if (items.length >= 4) rows.push({ id: `because-${seed.id}`, title: `Because you watch ${cleanTitle(seed.title)}`, items });
   }
@@ -120,7 +121,8 @@ export async function personalDiscovery(): Promise<DiscoveryRow[]> {
   }
 
   // Make sure the shows you watch most have TMDB networks and keywords cached.
-  for (const seed of seeds) if (!cachedTmdb("tv", seed.tmdb_id)) await settle(seerrTitle("series", Number(seed.tmdb_id)));
+  const missingProfiles = seeds.filter(seed => !cachedTmdb("tv", seed.tmdb_id));
+  for (let index = 0; index < missingProfiles.length; index += 3) await Promise.all(missingProfiles.slice(index, index + 3).map(seed => settle(seerrTitle("series", Number(seed.tmdb_id)))));
 
   // 2. More from the channels you watch most. Big streaming services are too broad to be useful here.
   const profiles = followedProfiles();
@@ -168,8 +170,10 @@ export async function personalDiscovery(): Promise<DiscoveryRow[]> {
     }
   }
   const missing: DiscoveryItem[] = [];
-  for (const tmdbId of [...collections.keys()].slice(0, 12)) {
-    const collection = await settle(seerrCollection(Number(tmdbId)));
+  const collectionIds = [...collections.keys()].slice(0, 12);
+  for (let index = 0; index < collectionIds.length && missing.length < 20; index += 3) {
+    const batch = await Promise.all(collectionIds.slice(index, index + 3).map(id => settle(seerrCollection(Number(id)))));
+    for (const collection of batch) {
     // Skip shorts and TV specials that TMDB lists inside collections: they have far fewer votes than the main films.
     const parts = collection?.parts ?? [];
     const mostVotes = Math.max(0, ...parts.map((part) => part.voteCount ?? 0));
@@ -177,6 +181,7 @@ export async function personalDiscovery(): Promise<DiscoveryRow[]> {
       && !part.video && ((part.voteCount ?? 0) >= 1000 || (part.voteCount ?? 0) >= mostVotes * 0.25));
     missing.push(...fresh(released, "movie", 4));
     if (missing.length >= 20) break;
+    }
   }
   if (missing.length >= 2) rows.push({ id: "collections", title: "Complete your film collections", items: missing });
 
