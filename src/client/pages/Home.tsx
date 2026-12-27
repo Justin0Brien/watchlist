@@ -1,3 +1,4 @@
+import { calendarActivity, activityForLibrary } from "../../shared/card-activity";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import type { Navigate } from "../App";
@@ -29,7 +30,7 @@ export function HomePage({
         items={data.upcoming.map((entry) => ({
           ...entry.show,
           cardKey: entry.key,
-          context: `${relativeDate(entry.date)} · ${entry.subtitle}`,
+          activity: calendarActivity(entry),
         }))}
         action={
           <button className="text-button" onClick={() => navigate("/calendar")}>
@@ -41,20 +42,18 @@ export function HomePage({
         title="Continue watching"
         items={data.continueWatching.map((item) => ({
           ...item,
-          context: item.nextToWatch
-            ? `Next: ${episodeCode(item.nextToWatch)}`
-            : undefined,
+          activity: activityForLibrary(item,"next"),
         }))}
       />
       {data.wantToWatch.length > 0 && (
-        <MediaSection title="Want to watch" items={data.wantToWatch} />
+        <MediaSection title="Want to watch" items={data.wantToWatch.map(item=>({...item,activity:activityForLibrary(item,"saved")}))} />
       )}
       <MediaSection
         title="Recently watched"
         items={data.recentlyWatched.map((entry, index) => ({
           ...entry.show,
           cardKey: `recent-${index}`,
-          context: `${entry.episode ? episodeCode(entry.episode) + " · " : ""}${relativeDate(entry.watchedAt)}`,
+          activity: {kind:entry.completion === "completed" ? "completed" : "viewed",episode:entry.episode,at:entry.watchedAt,shelf:"recent"},
         }))}
       />
       {data.lastSync && (

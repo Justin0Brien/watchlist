@@ -1,3 +1,4 @@
+import { calendarActivity } from "../../shared/card-activity";
 import { MediaSection } from "../MediaGrid";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
@@ -102,7 +103,7 @@ export function CalendarPage() {
 }
 
 function DaySection({ day, entries }: { day: string; entries: CalendarEntry[] }) {
-  return <MediaSection title={fromDay(day).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})} items={entries.map(entry=>({...entry.show,cardKey:entry.key,context:[entry.subtitle,formatTime(entry.timestamp),entry.episode?.watched?"Watched":null].filter(Boolean).join(" · ")}))}/>;
+  return <MediaSection title={fromDay(day).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})} items={entries.map(entry=>({...entry.show,cardKey:entry.key,activity:calendarActivity(entry)}))}/>;
 }
 
 function MonthGrid({ start, end, month, byDay, selected, onSelect }: {

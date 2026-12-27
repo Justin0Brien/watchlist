@@ -25,6 +25,7 @@ async function fetchRemoteTitle(kind: TitleKind, tmdbId: number): Promise<SeerrT
   if (!token) return null;
   const raw = await fetchJson<Record<string, any>>(`https://api.themoviedb.org/3/${kind === "series" ? "tv" : "movie"}/${tmdbId}?append_to_response=credits,external_ids,release_dates&language=en-GB`, { headers: { Authorization: `Bearer ${token}` } });
   return {
+    voteAverage: raw.vote_average,
     numberOfSeasons: raw.number_of_seasons, numberOfEpisodes: raw.number_of_episodes,
     runtime: raw.runtime, episodeRunTime: raw.episode_run_time, tagline: raw.tagline, productionCompanies: raw.production_companies, productionCountries: raw.production_countries,
     id: raw.id, title: raw.title, name: raw.name, overview: raw.overview, posterPath: raw.poster_path, backdropPath: raw.backdrop_path,
@@ -74,6 +75,7 @@ export async function titleDetails(kind: MediaKind, id: number, library = false)
   const imdbId = remote?.externalIds?.imdbId ?? (local ? (db.prepare("SELECT imdb_id FROM media_items WHERE id = ?").get(local.id) as { imdb_id: string | null }).imdb_id : null);
   return {
     kind: actualKind,
+    tmdbRating: remote?.voteAverage && remote.voteAverage>0 && remote.voteAverage<=10 ? remote.voteAverage : null,
     seasonCount: remote?.numberOfSeasons ?? (remote?.seasons?.filter(season=>season.seasonNumber>0).length || local?.seasonCount || null),
     episodeCount: remote?.numberOfEpisodes ?? (remote?.seasons?.reduce((total,season)=>total+(season.seasonNumber>0?season.episodeCount??0:0),0) || local?.episodeCount || null),
     title: cleanTitle(title),
@@ -85,7 +87,7 @@ export async function titleDetails(kind: MediaKind, id: number, library = false)
     network: remote?.networks?.[0]?.name ?? local?.network ?? null,
     genres: (remote?.genres?.map((genre) => genre.name) ?? local?.genres ?? []).slice(0, 4),
     cast: actualKind === "movie" ? (remote?.credits?.cast ?? []).slice(0, 8).map((member) => member.name) : [],
-    runtime: remote?.runtime ?? remote?.episodeRunTime?.[0] ?? null,
+    runtime: remote?.runtime ?? remote?.episodeRunTime?.[0] ?? local?.runtimeMinutes ?? null,
     tagline: remote?.tagline ?? null,
     productionCompanies: remote?.productionCompanies?.map(company => company.name) ?? [],
     countries: remote?.productionCountries?.map(country => country.name) ?? [],
@@ -167,6 +169,7 @@ export async function importSeerrEpisodes(mediaId: number, tmdbId: number, remot
       for (const episode of episodes) insert.run(mediaId, episode.name, episode.seasonNumber, episode.episodeNumber, episode.airDate || null, episode.overview || null);
     })();
   }
+  if (!onlySeasons && (title?.seasons?.length ?? 0) > 0 && (integration("seerr").key || token)) db.prepare("UPDATE media_items SET schedule_complete=1 WHERE id=?").run(mediaId);
 }
 
 /** "I've seen this" for a title that is not in the library. */

@@ -1,3 +1,5 @@
+import { validViewingAt } from "../shared/card-activity";
+import { getPrivateSettings } from "./settings";
 import type {
   CalendarEntry,
   DashboardData,
@@ -152,6 +154,7 @@ function mediaFromRow(row: Row, next: ReturnType<typeof nextEpisodes>): LibraryI
     overview: text(row.overview),
     premiereDate: text(row.premiere_date),
     communityRating: number(row.community_rating),
+    runtimeMinutes: number(row.runtime_minutes),
     imageUrl: imageUrl(jellyfinId, row.image_tag, row.poster_url),
     backdropUrl: row.backdrop_tag ? `/api/images/jellyfin/${encodeURIComponent(jellyfinId)}/backdrop` : null,
     tmdbId: row.tmdb_id ? Number(row.tmdb_id) : null,
@@ -161,6 +164,7 @@ function mediaFromRow(row: Row, next: ReturnType<typeof nextEpisodes>): LibraryI
     autoRequest: row.auto_request === 1,
     inLibrary,
     historyOnly: !inLibrary && missing && hasHistory && row.want_to_watch !== 1 && !(placeholder && row.tracking_status === "following"),
+    releasedSetKnown: row.schedule_complete === 1,
     seasonCount: Number(row.season_count),
     episodeCount: Number(row.episode_count),
     airedEpisodeCount: airedCount,
@@ -258,6 +262,7 @@ function showRef(row: Row, prefix = "show_"): ShowRef {
     title: cleanTitle(String(row[`${prefix}title`])),
     imageUrl: imageUrl(jellyfinId, row[`${prefix}image_tag`], row[`${prefix}poster_url`]),
     episodeCount: number(row[`${prefix}episode_count`]) ?? undefined, seasonCount: number(row[`${prefix}season_count`]) ?? undefined,
+    runtimeMinutes: number(row[`${prefix}runtime_minutes`]), ratings: json(row[`${prefix}ratings`], {}),
     year: number(row[`${prefix}year`]), communityRating: number(row[`${prefix}community_rating`]), network: text(row[`${prefix}network`]),
     genres: json<string[]>(row[`${prefix}genres`], []), awardTags: json<string[]>(row[`${prefix}award_tags`], []),
     seriesState: seriesState(text(row[`${prefix}series_status`])),
@@ -265,7 +270,7 @@ function showRef(row: Row, prefix = "show_"): ShowRef {
 }
 
 const showColumns = `m.id AS show_id, m.kind AS show_kind, m.title AS show_title, m.jellyfin_id AS show_jellyfin_id,
-  m.image_tag AS show_image_tag, m.poster_url AS show_poster_url, m.year AS show_year, m.community_rating AS show_community_rating, m.network AS show_network, m.genres AS show_genres, m.award_tags AS show_award_tags, m.series_status AS show_series_status, (SELECT COUNT(*) FROM episodes ex WHERE ex.media_item_id=m.id AND ex.season_number>0) AS show_episode_count, (SELECT COUNT(DISTINCT ex.season_number) FROM episodes ex WHERE ex.media_item_id=m.id AND ex.season_number>0) AS show_season_count`;
+  m.image_tag AS show_image_tag, m.poster_url AS show_poster_url, m.year AS show_year, m.community_rating AS show_community_rating, m.network AS show_network, m.genres AS show_genres, m.award_tags AS show_award_tags, m.series_status AS show_series_status, m.runtime_minutes AS show_runtime_minutes, m.ratings AS show_ratings, (SELECT COUNT(*) FROM episodes ex WHERE ex.media_item_id=m.id AND ex.season_number>0) AS show_episode_count, (SELECT COUNT(DISTINCT ex.season_number) FROM episodes ex WHERE ex.media_item_id=m.id AND ex.season_number>0) AS show_season_count`;
 
 /** Episodes and sport sessions of titles you watch, plus releases of films you want or requested. */
 export function listCalendar(from: string, to: string): CalendarEntry[] {
@@ -315,7 +320,7 @@ export function listRecentViewing(limit = 8): RecentViewing[] {
   const rows = db.prepare(`
     SELECT w.watched_at, w.source, w.media_item_id, ${showColumns},
       e.id AS e_id, e.title AS e_title, e.season_number AS e_season, e.episode_number AS e_number,
-      e.session_name AS e_session, e.round_name AS e_round
+      e.session_name AS e_session, e.round_name AS e_round, e.runtime_minutes AS e_runtime
     FROM watch_events w
     JOIN media_items m ON m.id = w.media_item_id
     LEFT JOIN episodes e ON e.id = w.episode_id
@@ -326,15 +331,17 @@ export function listRecentViewing(limit = 8): RecentViewing[] {
   const result: RecentViewing[] = [];
   for (const row of rows) {
     const mediaId = Number(row.media_item_id);
+    if (!validViewingAt(String(row.watched_at), Date.now(), getPrivateSettings().timezone || "Europe/London")) continue;
     if (seen.has(mediaId)) continue;
     seen.add(mediaId);
     result.push({
       show: showRef(row),
       episode: row.e_id === null ? null : {
         id: Number(row.e_id), title: String(row.e_title), seasonNumber: Number(row.e_season), episodeNumber: Number(row.e_number),
-        sessionName: text(row.e_session), roundName: text(row.e_round),
+        sessionName: text(row.e_session), roundName: text(row.e_round), runtimeMinutes: number(row.e_runtime),
       },
       watchedAt: String(row.watched_at),
+      completion: row.e_id !== null || row.show_kind === "movie" ? "completed" : "unknown",
       source: String(row.source) as WatchedSource,
     });
     if (result.length >= limit) break;
@@ -484,6 +491,7 @@ export function importJellyfinItems(items: JellyfinItem[], collections = new Map
         item.Type === "Movie" ? jsonOrNull(collections.get(item.Id)) : null,
       );
       const local = findByJellyfin.get(item.Id) as { id: number; kind: string; watched: number; last_watched_at: string | null; unwatched_at: string | null };
+      if (kind === "movie" && item.RunTimeTicks && item.RunTimeTicks > 0) db.prepare("UPDATE media_items SET runtime_minutes=? WHERE id=?").run(item.RunTimeTicks / 600_000_000, local.id);
       if (kind === "sport") {
         // Sport has its own schedule from Sportarr; drop any wrong TV-guide match.
         db.prepare("DELETE FROM episodes WHERE media_item_id = ? AND tvmaze_id IS NOT NULL AND jellyfin_id IS NULL AND sportarr_id IS NULL AND watched = 0").run(local.id);
@@ -619,6 +627,7 @@ export function importTvmazeEpisodes(mediaId: number, episodes: TvmazeEpisode[])
         episode.image?.original ?? episode.image?.medium ?? null,
       );
     }
+    db.prepare("UPDATE media_items SET schedule_complete=1 WHERE id=?").run(mediaId);
   })();
 }
 

@@ -41,6 +41,7 @@ export interface LibraryItem {
   overview: string | null;
   premiereDate: string | null;
   communityRating: number | null;
+  runtimeMinutes?: number | null;
   imageUrl: string | null;
   backdropUrl: string | null;
   tmdbId: number | null;
@@ -53,6 +54,7 @@ export interface LibraryItem {
   inLibrary: boolean;
   /** Not in Jellyfin, kept because you have viewing history for it. */
   historyOnly: boolean;
+  releasedSetKnown?: boolean;
   seasonCount?: number;
   episodeCount: number;
   airedEpisodeCount: number;
@@ -104,7 +106,7 @@ export interface ReleaseDates {
   physical: string | null;
 }
 
-export type ShowRef = Pick<LibraryItem, "id" | "kind" | "title" | "imageUrl"> & Partial<Pick<LibraryItem, "year" | "communityRating" | "network" | "genres" | "awardTags" | "episodeCount" | "seasonCount" | "seriesState">>;
+export type ShowRef = Pick<LibraryItem, "id" | "kind" | "title" | "imageUrl"> & Partial<Pick<LibraryItem, "year" | "communityRating" | "network" | "genres" | "awardTags" | "episodeCount" | "seasonCount" | "seriesState" | "runtimeMinutes" | "ratings">>;
 
 export interface CalendarEntry {
   key: string;
@@ -121,8 +123,9 @@ export interface CalendarEntry {
 
 export interface RecentViewing {
   show: ShowRef;
-  episode: Pick<EpisodeSummary, "id" | "title" | "seasonNumber" | "episodeNumber" | "sessionName" | "roundName"> | null;
+  episode: Pick<EpisodeSummary, "id" | "title" | "seasonNumber" | "episodeNumber" | "sessionName" | "roundName" | "runtimeMinutes"> | null;
   watchedAt: string;
+  completion?: "completed" | "unknown";
   source: WatchedSource;
 }
 
@@ -274,6 +277,7 @@ export interface AutoRequestCandidate {
 }
 
 export interface TitleDetails {
+  tmdbRating?: number | null;
   seasonCount: number | null;
   episodeCount: number | null;
   tagline: string | null;

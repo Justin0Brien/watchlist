@@ -185,7 +185,8 @@ function FilmActions({ data, busy, run, adopt }: { data: TitleDetails; busy: str
 
 function Facts({ data }: { data: TitleDetails }) {
   const ratings = [
-    data.ratings.imdb && `IMDb ${data.ratings.imdb.replace("/10", "")}`,
+    data.tmdbRating && `TMDB ${data.tmdbRating.toFixed(1)}/10`,
+    data.ratings.imdb && `IMDb ${data.ratings.imdb}`,
     data.ratings.rottenTomatoes && `Rotten Tomatoes ${data.ratings.rottenTomatoes}`,
     data.ratings.metacritic && `Metacritic ${data.ratings.metacritic.replace("/100", "")}`,
   ].filter(Boolean);
@@ -196,7 +197,7 @@ function Facts({ data }: { data: TitleDetails }) {
   ].filter(Boolean);
   const rows: Array<[string, ReactNode]> = [];
   if (data.awardTags.length || data.awardsText) rows.push(["Awards", <>{data.awardTags.map((tag) => <Chip key={tag} tone="info" className="small">{tag}</Chip>)}{data.awardsText && <span className="muted"> {data.awardsText}</span>}</>]);
-  if (data.runtime) rows.push(["Runtime", `${data.runtime} min${data.kind === "series" ? " per episode" : ""}`]);
+  if (data.runtime) rows.push(["Runtime", `${Math.ceil(data.runtime)} min${data.kind === "series" ? " per episode" : ""}`]);
   if (data.originalLanguage) rows.push(["Language", data.originalLanguage]);
   if (data.countries.length) rows.push(["Country", data.countries.join(", ")]);
   if (data.productionCompanies.length) rows.push(["Production", data.productionCompanies.join(", ")]);

@@ -1,6 +1,7 @@
+import { CardTimezone } from "./card-clock";
 import { useAppearance } from "./appearance";
 import { ActivitySync } from "./ActivitySync";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, Compass, Home, LibraryBig, LoaderCircle, Menu, Settings, X } from "lucide-react";
 import { api, errorMessage } from "./api";
 import { TitleDialog } from "./TitleDialog";
@@ -65,10 +66,11 @@ export function App() {
   }
 
   const { path, search } = location;
-  return <TitleContext.Provider value={setTitle}>
+  const titleRoute=path.match(/^\/title\/(series|movie|sport)\/(\d+)$/);
+  return <CardTimezone.Provider value={bootstrap.settings.timezone||"Europe/London"}><TitleContext.Provider value={setTitle}>
     <ActivitySync/>
     <Shell path={path} navigate={navigate}>
-      {path === "/library" ? <LibraryPage search={search} navigate={navigate} />
+      {titleRoute ? <div className="page"><TitleDialog key={path+search} kind={titleRoute[1] as "series"|"movie"|"sport"} id={Number(titleRoute[2])} library={new URLSearchParams(search).get("library")==="1"} inline onClose={()=>history.length>1?history.back():navigate("/library")}/></div> : path === "/library" ? <LibraryPage search={search} navigate={navigate} />
         : path === "/calendar" ? <CalendarPage />
           : path === "/discover" ? <DiscoverPage navigate={navigate} />
             : path === "/settings" ? <SettingsPage initial={bootstrap.settings} onSave={(settings) => setBootstrap({ ...bootstrap, settings })} />
@@ -76,7 +78,7 @@ export function App() {
     </Shell>
     {title && <TitleDialog key={`${title.kind}-${title.id}-${title.library}`} {...title} inline onClose={() => setTitle(null)} />}
     <ToastHost />
-  </TitleContext.Provider>;
+  </TitleContext.Provider></CardTimezone.Provider>;
 }
 
 const navigation = [
@@ -99,7 +101,9 @@ function NavLink({ to, navigate, active, label, children, onNavigate }: {
 
 function Shell({ path, navigate, children }: { path: string; navigate: Navigate; children: ReactNode }) {
   const [menu, setMenu] = useState(false);
-  const pageName = navigation.find(([href]) => href === path)?.[1] ?? "Settings";
+  const toolbar=useRef<HTMLElement>(null);
+  useEffect(()=>{const measure=()=>document.documentElement.style.setProperty("--shell-overlay-height",`${toolbar.current?.getBoundingClientRect().height??64}px`);const observer=new ResizeObserver(measure);if(toolbar.current)observer.observe(toolbar.current);measure();return()=>observer.disconnect();},[]);
+  const pageName = navigation.find(([href]) => href === path)?.[1] ?? (path.startsWith("/title/")?"Title details":"Settings");
   return <div className="app-shell">
     <aside className={`sidebar ${menu ? "open" : ""}`}>
       <div className="sidebar-head"><Brand /><button className="icon-button close-menu" onClick={() => setMenu(false)} aria-label="Close menu"><X /></button></div>
@@ -111,7 +115,7 @@ function Shell({ path, navigate, children }: { path: string; navigate: Navigate;
     </aside>
     {menu && <button className="scrim" onClick={() => setMenu(false)} aria-label="Close menu" />}
     <div className="main-column">
-      <header className="topbar">
+      <header className="topbar" ref={toolbar}>
         <button className="icon-button menu-button" onClick={() => setMenu(true)} aria-label="Open menu"><Menu /></button>
         <div className="mobile-brand">{pageName}</div>
         <div className="topbar-right"><NavLink to="/settings" label="Settings" navigate={navigate} active={path === "/settings"}><span className="avatar"><Settings size={17} /></span></NavLink></div>

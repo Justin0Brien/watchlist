@@ -15,8 +15,9 @@ Two rules shape it:
 ## What works
 
 - **Consistent browsing** across Home, Calendar, Library and Discover: shared
-  poster cards with the same metadata layout and inline details, four columns
-  on desktop and two on mobile. Sections expand/collapse vertically; More adds
+  compact poster cards with aligned title, catalogue and personal activity rows,
+  responsive columns based on available shelf width, and horizontal cards on
+  narrow mobile screens. Sections expand/collapse vertically; More adds
   titles without replacing existing ones. Calendar retains its date navigation.
 - **Appearance** defaults to Auto (the device preference), with Light and Dark
   overrides in Settings. Settings has one entry point: the top-right gear.
@@ -80,7 +81,8 @@ Two rules shape it:
   - an All view with multiple collapsible sections, plus For you, TV shows,
     Films and By source views;
   - four cards per section, with More appending four and Show fewer restoring
-    the preview; four columns on desktop and two on mobile, without horizontal rails;
+    the preview; responsive portrait grids and narrow-screen horizontal cards,
+    without horizontally scrolling rails;
   - titles expand below their grid row with an immediate synopsis and the same
     tracking, requests and credits controls as the title dialog;
   - popular, latest and highest-rated catalogue sorting, with separate released
@@ -96,9 +98,20 @@ Two rules shape it:
     Globes, including specific category filters. Winners come from Wikidata and
     are matched to TMDB; available local media and hidden titles are excluded.
     Coverage is source-dependent, not a complete awards database;
-  - richer cards with genres, originating network/producer, series state,
-    seasons/episodes, award badges and TMDB popularity where supplied;
+  - compact cards prioritise identification and personal viewing activity.
+    Genres, series totals, status, awards and further catalogue details stay
+    available through filters and inline details;
   - **Hide from Discover** for anything you don't want suggested.
+
+Compact card captions normally occupy 95–114 CSS pixels. Adjacent titles share
+row heights through CSS subgrid; long text can grow rather than being clipped.
+Known viewing dates use the configured viewer timezone and refresh at local
+midnight and tab return. Recently watched uses actual viewing events, including
+rewatches, and excludes future timestamps. No playback progress is inferred from
+episode counts. Library shelves use identified IMDb `/10` ratings when available;
+discovery shelves use TMDB `/10` ratings. Unidentified catalogue scores are omitted.
+Cards preserve inline expansion, support keyboard activation and browser Back,
+and provide a direct title link for opening in another tab.
 
 ## Server connections
 

@@ -134,7 +134,7 @@ function ExpandableSection({ title, items, options, endpoint, adjust }: { title:
     </div>
     {open && <div id={id}>
       {endpoint?.includes("/awards/")&&loaded.length>0&&<ThemedSelect label="Award category" value={awardFilter} options={[{value:"",label:"All categories"},...[...new Set(loaded.flatMap(item=>item.awardTags??[]))].sort().map(value=>({value,label:value}))]} onChange={value=>{setAwardFilter(value);setLimit(4);}}/>}
-      <MediaGrid items={visible}/>
+      <MediaGrid items={visible} label={title}/>
       {error && <><InlineError message={error} /><button className="text-button" onClick={() => remotePage ? void more() : setRetry(value => value + 1)}>Try again</button></>}
       {loading && <LoadingBlock label={visible.length ? "Loading more titles…" : "Loading titles…"} />}
       {!loading && !error && active && !visible.length && <p className="muted">No titles found in this section.</p>}

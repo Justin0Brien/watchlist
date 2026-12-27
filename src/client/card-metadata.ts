@@ -19,7 +19,7 @@ export function useCardMetadata(
   id: number,
   enabled: boolean,
 ) {
-  const ref = useRef<HTMLButtonElement>(null);
+  const ref = useRef<HTMLLIElement>(null);
   const [data, setData] = useState<TitleDetails | null>(null);
   useEffect(() => {
     let current = true;

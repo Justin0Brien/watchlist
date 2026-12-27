@@ -302,6 +302,8 @@ const migrations: Migration[] = [
   },
   { name: "Netflix metadata resolution queue", run(db) { db.exec("CREATE TABLE netflix_resolution_attempts (title_key TEXT PRIMARY KEY, last_attempt INTEGER NOT NULL)"); } },
 
+  { name: "runtime and episode coverage for compact cards", run(db) { db.exec("ALTER TABLE media_items ADD COLUMN runtime_minutes REAL; ALTER TABLE media_items ADD COLUMN schedule_complete INTEGER NOT NULL DEFAULT 0"); } },
+
 ];
 
 export const schemaVersion = migrations.length;

@@ -1,30 +1,6 @@
-import { useCardMetadata } from "./card-metadata";
-import type { CardMedia } from "./MediaGrid";
 import { Clock3 } from "lucide-react";
 import { Chip, formatTime, libraryChip, localDay, Poster, progressText, relativeDate, useOpenTitle, type Tone } from "./ui";
 import type { Availability, CalendarEntry, CollectionPart, DiscoveryItem, LibraryItem } from "../shared/types";
-
-export function MediaCard({item,onSelect,onPrefetch,expanded,controls}:{item:CardMedia;onSelect:()=>void;onPrefetch?:()=>void;expanded?:boolean;controls?:string}) {
-  const {ref,data:extra}=useCardMetadata(item.kind,item.id,"date" in item);
-  const local = "jellyfinId" in item ? item : null;
-  const year = "date" in item ? item.date?.slice(0,4) : "year" in item ? item.year : null;
-  const rating = "rating" in item ? item.rating : "communityRating" in item ? item.communityRating : null;
-  const genres = "genres" in item ? item.genres?.length?item.genres:extra?.genres??[] : extra?.genres??[];
-  const awards = "awardTags" in item ? item.awardTags?.length?item.awardTags:extra?.awardTags??[] : extra?.awardTags??[];
-  const source = ("network" in item ? item.network : null) ?? ("studios" in item ? item.studios?.[0] : null) ?? extra?.network ?? extra?.productionCompanies?.[0];
-  const status = "seriesState" in item ? item.seriesState : "statusLabel" in item ? item.statusLabel??extra?.statusLabel : extra?.statusLabel;
-  const seasons = "seasonCount" in item ? item.seasonCount??extra?.seasonCount : extra?.seasonCount;
-  const episodes = "episodeCount" in item ? item.episodeCount??extra?.episodeCount : extra?.episodeCount;
-  const availability = local ? local.inLibrary ? "Media available" : "History / watchlist" : "availability" in item ? item.availability === "in_library" ? "Media available" : item.availability === "requested" ? "Requested" : null : null;
-  return <button ref={ref} className={`tile media-card ${expanded?"expanded":""}`} aria-label={`Details for ${item.title}`} aria-expanded={expanded} aria-controls={controls} onClick={onSelect} onMouseEnter={onPrefetch} onFocus={onPrefetch}>
-    <div className="tile-poster"><Poster item={item}/>{availability&&<Chip tone={local?.inLibrary?"good":"neutral"} className="on-poster">{availability}</Chip>}</div>
-    <div className="tile-body"><h3>{item.title}</h3><p className="tile-detail">{[year,rating?`★ ${rating.toFixed(1)}`:null].filter(Boolean).join(" · ")||"Date / rating unavailable"}</p>
-    <p className="card-source">{[source,status, seasons?`${seasons} seasons`:null,episodes?`${episodes} episodes`:null].filter(Boolean).join(" · ")|| (item.kind==="movie"?"Film":item.kind==="sport"?"Sport":"TV series")}</p>
-    <div className="card-tags">{awards.slice(0,2).map(tag=><span key={tag} className="tag-chip award">🏆 {tag}</span>)}{genres.slice(0,3).map(tag=><span key={tag} className="tag-chip genre">{tag}</span>)}</div>
-    <p className="card-context">{item.context || (local ? local.kind!=="movie"&&local.importedViewingCount>0&&!local.watchedEpisodeCount?`${local.importedViewingCount} imported Netflix viewings`:progressText(local):"Select for details")}</p>
-    <small className="card-metric muted">{"popularity" in item && item.popularity!=null ? `TMDB popularity ${item.popularity.toFixed(1)}` : " "}</small>
-    </div></button>;
-}
 
 /** A bordered tile: poster, title, one detail line, one progress line. No controls; tap to open. */
 export function LibraryTile({ item, line }: { item: LibraryItem; line?: string }) {
