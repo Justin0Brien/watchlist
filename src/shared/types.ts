@@ -53,6 +53,7 @@ export interface LibraryItem {
   inLibrary: boolean;
   /** Not in Jellyfin, kept because you have viewing history for it. */
   historyOnly: boolean;
+  seasonCount?: number;
   episodeCount: number;
   airedEpisodeCount: number;
   watchedEpisodeCount: number;
@@ -103,7 +104,7 @@ export interface ReleaseDates {
   physical: string | null;
 }
 
-export type ShowRef = Pick<LibraryItem, "id" | "kind" | "title" | "imageUrl">;
+export type ShowRef = Pick<LibraryItem, "id" | "kind" | "title" | "imageUrl"> & Partial<Pick<LibraryItem, "year" | "communityRating" | "network" | "genres" | "awardTags" | "episodeCount" | "seasonCount" | "seriesState">>;
 
 export interface CalendarEntry {
   key: string;
@@ -171,6 +172,13 @@ export interface JellyfinTestResult {
 export type Availability = "in_library" | "requested" | "blocked" | null;
 
 export interface DiscoveryItem {
+  genres?: string[];
+  awardTags?: string[];
+  network?: string | null;
+  statusLabel?: string | null;
+  seasonCount?: number | null;
+  episodeCount?: number | null;
+  popularity?: number | null;
   id: number;
   kind: "series" | "movie";
   title: string;
@@ -266,6 +274,8 @@ export interface AutoRequestCandidate {
 }
 
 export interface TitleDetails {
+  seasonCount: number | null;
+  episodeCount: number | null;
   tagline: string | null;
   productionCompanies: string[];
   countries: string[];

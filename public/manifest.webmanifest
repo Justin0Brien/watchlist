@@ -8,10 +8,10 @@
   "theme_color": "#10110f",
   "icons": [
     {
-      "src": "/watchlist-mark.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/watchlist-icon.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

@@ -112,7 +112,7 @@ export function localDay(entry: { timestamp?: string | null; airTimestamp?: stri
 export { episodeCode };
 
 export function Brand() {
-  return <div className="brand"><span className="brand-mark"><Play fill="currentColor" size={17} /></span><span>Watchlist</span></div>;
+  return <div className="brand"><span className="brand-mark"><img src="/watchlist-icon.png" alt="" /></span><span>Watchlist</span></div>;
 }
 
 export const sectionNouns = {

@@ -300,6 +300,8 @@ const migrations: Migration[] = [
       `);
     },
   },
+  { name: "Netflix metadata resolution queue", run(db) { db.exec("CREATE TABLE netflix_resolution_attempts (title_key TEXT PRIMARY KEY, last_attempt INTEGER NOT NULL)"); } },
+
 ];
 
 export const schemaVersion = migrations.length;

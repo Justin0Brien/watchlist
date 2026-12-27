@@ -1,3 +1,4 @@
+import { awardDiscovery } from "./award-discovery";
 import { discoveryFilters, discoverySources, type BrowseOptions } from "../shared/discovery";
 import { browseTmdb, fetchDiscovery } from "./tmdb";
 import { browseSeerr, seerrDiscovery } from "./seerr";
@@ -56,6 +57,7 @@ export function startDiscoveryWarmer() {
     for (const source of discoverySources) prefetchDiscovery(`source:${source.id}`, () => discoveryBrowse({ kind: "series", sort: "latest", period: "released", source: source.id, page: 1 }));
     for (const kind of ["series", "movie"] as const) for (const period of ["released", "upcoming"] as const)
       prefetchDiscovery(`${kind}:${period}`, () => discoveryBrowse({ kind, period, sort: "latest", page: 1 }));
+    if(getPrivateSettings().tmdbToken)prefetchDiscovery("awards:best-picture",()=>awardDiscovery("best-picture"));
   };
   const initial = setTimeout(warm, 3000);
   const timer = setInterval(warm, 30 * 60_000);

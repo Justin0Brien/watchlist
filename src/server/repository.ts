@@ -66,6 +66,7 @@ const aired = `(CASE WHEN e.in_library = 1 OR e.watched = 1 THEN 1
 const mediaSelect = `
   SELECT m.*,
     COALESCE(agg.episode_count, 0) AS episode_count,
+    COALESCE(agg.season_count, 0) AS season_count,
     COALESCE(agg.aired_count, 0) AS aired_count,
     COALESCE(agg.watched_aired, 0) AS watched_aired,
     COALESCE(agg.upcoming_count, 0) AS upcoming_count,
@@ -79,6 +80,7 @@ const mediaSelect = `
   LEFT JOIN (
     SELECT e.media_item_id,
       COUNT(*) AS episode_count,
+      COUNT(DISTINCT e.season_number) AS season_count,
       SUM(${aired}) AS aired_count,
       SUM(CASE WHEN ${aired} = 1 AND e.watched = 1 THEN 1 ELSE 0 END) AS watched_aired,
       SUM(1 - ${aired}) AS upcoming_count,
@@ -159,6 +161,7 @@ function mediaFromRow(row: Row, next: ReturnType<typeof nextEpisodes>): LibraryI
     autoRequest: row.auto_request === 1,
     inLibrary,
     historyOnly: !inLibrary && missing && hasHistory && row.want_to_watch !== 1 && !(placeholder && row.tracking_status === "following"),
+    seasonCount: Number(row.season_count),
     episodeCount: Number(row.episode_count),
     airedEpisodeCount: airedCount,
     watchedEpisodeCount: watchedAired,
@@ -254,11 +257,15 @@ function showRef(row: Row, prefix = "show_"): ShowRef {
     kind: String(row[`${prefix}kind`]) as MediaKind,
     title: cleanTitle(String(row[`${prefix}title`])),
     imageUrl: imageUrl(jellyfinId, row[`${prefix}image_tag`], row[`${prefix}poster_url`]),
+    episodeCount: number(row[`${prefix}episode_count`]) ?? undefined, seasonCount: number(row[`${prefix}season_count`]) ?? undefined,
+    year: number(row[`${prefix}year`]), communityRating: number(row[`${prefix}community_rating`]), network: text(row[`${prefix}network`]),
+    genres: json<string[]>(row[`${prefix}genres`], []), awardTags: json<string[]>(row[`${prefix}award_tags`], []),
+    seriesState: seriesState(text(row[`${prefix}series_status`])),
   };
 }
 
 const showColumns = `m.id AS show_id, m.kind AS show_kind, m.title AS show_title, m.jellyfin_id AS show_jellyfin_id,
-  m.image_tag AS show_image_tag, m.poster_url AS show_poster_url`;
+  m.image_tag AS show_image_tag, m.poster_url AS show_poster_url, m.year AS show_year, m.community_rating AS show_community_rating, m.network AS show_network, m.genres AS show_genres, m.award_tags AS show_award_tags, m.series_status AS show_series_status, (SELECT COUNT(*) FROM episodes ex WHERE ex.media_item_id=m.id AND ex.season_number>0) AS show_episode_count, (SELECT COUNT(DISTINCT ex.season_number) FROM episodes ex WHERE ex.media_item_id=m.id AND ex.season_number>0) AS show_season_count`;
 
 /** Episodes and sport sessions of titles you watch, plus releases of films you want or requested. */
 export function listCalendar(from: string, to: string): CalendarEntry[] {

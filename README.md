@@ -14,6 +14,16 @@ Two rules shape it:
 
 ## What works
 
+- **Consistent browsing** across Home, Calendar, Library and Discover: shared
+  poster cards with the same metadata layout and inline details, four columns
+  on desktop and two on mobile. Sections expand/collapse vertically; More adds
+  titles without replacing existing ones. Calendar retains its date navigation.
+- **Appearance** defaults to Auto (the device preference), with Light and Dark
+  overrides in Settings. Settings has one entry point: the top-right gear.
+  The eye/bookmark icon and aqua accents are shared across the app.
+- **Sync** runs on its schedule and can be started manually in Settings.
+  Opening, focusing or interacting with the app can start a silent background
+  sync, with a ten-minute server cooldown and one active sync at a time.
 - **TV, Films and Sport are separate** everywhere: Library tabs, calendar,
   counts and filters. Sport is detected from its own Jellyfin library or from
   Sportarr.
@@ -33,7 +43,10 @@ Two rules shape it:
   - Every change can be undone from the toast that confirms it.
 - **Library**:
   - search and sorting;
-  - tag chips for genres, decades, show status and awards;
+  - wrapping tag chips for genres, decades, show status and awards;
+  - exclusive status/decade choices and AND/OR matching for genre/award tags;
+  - themed, keyboard-accessible menus that expand in the page, plus an always
+    visible summary of active filters and sorting;
   - filters for progress, network or studio, language, country, age rating,
     collection, availability and requests;
   - a **Collections** view for films.
@@ -79,6 +92,12 @@ Two rules shape it:
   - sections load independently and near the viewport; the first uncached fetch
     still depends on the provider, while later visits reuse stored results;
   - search;
+  - award-winner sections for Best Picture, Oscars, BAFTAs, Emmys and Golden
+    Globes, including specific category filters. Winners come from Wikidata and
+    are matched to TMDB; available local media and hidden titles are excluded.
+    Coverage is source-dependent, not a complete awards database;
+  - richer cards with genres, originating network/producer, series state,
+    seasons/episodes, award badges and TMDB popularity where supplied;
   - **Hide from Discover** for anything you don't want suggested.
 
 ## Server connections
@@ -145,6 +164,16 @@ watching does not cancel anything.
 Import Netflix viewing-activity CSVs in **Settings → Netflix viewing history**.
 
 - Entries are deduplicated by title and date, so repeat imports are safe.
+- Background metadata matching adds unique exact title matches as history-only
+  shows or films, even without Jellyfin files. The Library availability filter
+  can show titles with or without media files. These can be requested normally
+  once identified and connected to Seerr.
+- A title-only TV viewing does not establish which episodes were watched.
+  Episode credits/progress require exact episode matches.
+- Unidentified or ambiguous titles remain visible in the Library's Netflix
+  identification section. Matching processes a bounded batch after import and
+  during sync, with a one-day retry interval. It never guesses an ambiguous
+  title or silently deletes viewing records.
 - Only exact title and episode matches update watched state.
 - The importer accepts:
   - quoted `Title,Date` files and ISO dates or `Start Time` exports;
@@ -168,7 +197,9 @@ Your viewing history never leaves your server.
 - **Seerr, Sonarr, Radarr and Sportarr** are your own servers.
 - **TMDB** (directly or through Seerr) receives discovery and search requests.
   Detailed credits send title, episode and person identifiers directly to TMDB.
-  Your viewing-history matches are calculated locally.
+  Your viewing-history matches are calculated locally. Unidentified Netflix
+  title names are searched via Seerr or TMDB for metadata matching; viewing
+  dates and CSV contents are not sent.
 - **Wikidata and OMDb** receive the IMDb ids of titles in your library, to look
   up awards and ratings.
 

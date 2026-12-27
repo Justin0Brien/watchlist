@@ -1,4 +1,5 @@
 import {
+  getLastSync,
   createSyncRun,
   finishSyncRun,
   importJellyfinItems,
@@ -11,7 +12,7 @@ import { getPrivateSettings } from "./settings";
 import { fetchTvmazeEpisodes, fetchTvmazeShow, resolveTvmazeShow } from "./tvmaze";
 import { cleanTitle } from "../shared/media";
 import { integration, syncArrStatus } from "./integrations";
-import { reconcileNetflix } from "./netflix";
+import { reconcileNetflix, resolveNetflixHistory } from "./netflix";
 import { syncSportarr } from "./sport";
 import { refreshRequestCache } from "./seerr";
 import { runAutoRequests } from "./requests";
@@ -65,6 +66,7 @@ async function performSync() {
     }
 
     reconcileNetflix();
+    void resolveNetflixHistory().catch(error=>console.warn("Netflix metadata matching failed:",error));
     try { await syncArrStatus(); } catch { scheduleErrors.push("Sonarr/Radarr status refresh failed"); }
     if (integration("seerr").key) {
       try { await refreshRequestCache(); } catch { scheduleErrors.push("Request status refresh failed"); }
@@ -122,4 +124,16 @@ export function startSyncScheduler(): () => void {
     clearTimeout(initial);
     clearInterval(interval);
   };
+}
+
+let lastActivityAttempt = 0;
+export function syncOnActivity() {
+  const previous = getLastSync();
+  const stamp = previous ? previous.finishedAt ?? previous.startedAt : null;
+  const last = stamp ? Date.parse(stamp.includes("T") ? stamp : stamp.replace(" ", "T") + "Z") : 0;
+  if (activeSync || !getPrivateSettings().configured || Date.now() - Math.max(lastActivityAttempt, last || 0) < 10 * 60_000) return { syncing: Boolean(activeSync) };
+  lastActivityAttempt = Date.now();
+  const sync = startSync();
+  void sync.promise.catch(error => console.warn("Activity sync failed:", error instanceof Error ? error.message : error));
+  return { syncing: true };
 }

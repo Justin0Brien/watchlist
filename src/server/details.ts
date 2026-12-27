@@ -25,6 +25,7 @@ async function fetchRemoteTitle(kind: TitleKind, tmdbId: number): Promise<SeerrT
   if (!token) return null;
   const raw = await fetchJson<Record<string, any>>(`https://api.themoviedb.org/3/${kind === "series" ? "tv" : "movie"}/${tmdbId}?append_to_response=credits,external_ids,release_dates&language=en-GB`, { headers: { Authorization: `Bearer ${token}` } });
   return {
+    numberOfSeasons: raw.number_of_seasons, numberOfEpisodes: raw.number_of_episodes,
     runtime: raw.runtime, episodeRunTime: raw.episode_run_time, tagline: raw.tagline, productionCompanies: raw.production_companies, productionCountries: raw.production_countries,
     id: raw.id, title: raw.title, name: raw.name, overview: raw.overview, posterPath: raw.poster_path, backdropPath: raw.backdrop_path,
     releaseDate: raw.release_date, firstAirDate: raw.first_air_date, status: raw.status, genres: raw.genres, networks: raw.networks,
@@ -73,6 +74,8 @@ export async function titleDetails(kind: MediaKind, id: number, library = false)
   const imdbId = remote?.externalIds?.imdbId ?? (local ? (db.prepare("SELECT imdb_id FROM media_items WHERE id = ?").get(local.id) as { imdb_id: string | null }).imdb_id : null);
   return {
     kind: actualKind,
+    seasonCount: remote?.numberOfSeasons ?? (remote?.seasons?.filter(season=>season.seasonNumber>0).length || local?.seasonCount || null),
+    episodeCount: remote?.numberOfEpisodes ?? (remote?.seasons?.reduce((total,season)=>total+(season.seasonNumber>0?season.episodeCount??0:0),0) || local?.episodeCount || null),
     title: cleanTitle(title),
     overview: remote?.overview || local?.overview || "",
     imageUrl: local?.imageUrl ?? (remote?.posterPath ? `https://image.tmdb.org/t/p/w500${remote.posterPath}` : null),
@@ -80,7 +83,7 @@ export async function titleDetails(kind: MediaKind, id: number, library = false)
     date,
     statusLabel,
     network: remote?.networks?.[0]?.name ?? local?.network ?? null,
-    genres: (remote?.genres ?? []).map((genre) => genre.name).slice(0, 4),
+    genres: (remote?.genres?.map((genre) => genre.name) ?? local?.genres ?? []).slice(0, 4),
     cast: actualKind === "movie" ? (remote?.credits?.cast ?? []).slice(0, 8).map((member) => member.name) : [],
     runtime: remote?.runtime ?? remote?.episodeRunTime?.[0] ?? null,
     tagline: remote?.tagline ?? null,
@@ -120,7 +123,7 @@ function filmStatus(releases: { cinema: string | null; digital: string | null; p
 }
 
 /** Create (or find) a local record for a title that is not in Jellyfin. */
-async function ensureLocal(kind: TitleKind, tmdbId: number, trackingStatus: TrackingStatus, withEpisodes: boolean): Promise<number> {
+export async function ensureLocal(kind: TitleKind, tmdbId: number, trackingStatus: TrackingStatus, withEpisodes: boolean): Promise<number> {
   const existing = findMediaByTmdb(kind, tmdbId);
   if (existing) {
     if (withEpisodes && kind === "series") await importSeerrEpisodes(existing.id, tmdbId);
@@ -147,13 +150,13 @@ async function ensureLocal(kind: TitleKind, tmdbId: number, trackingStatus: Trac
   return mediaId;
 }
 
-async function importSeerrEpisodes(mediaId: number, tmdbId: number, remote?: SeerrTitle | null) {
+export async function importSeerrEpisodes(mediaId: number, tmdbId: number, remote?: SeerrTitle | null, onlySeasons?: number[]) {
   const title = remote ?? await remoteTitle("series", tmdbId);
   const token = getPrivateSettings().tmdbToken;
   const insert = db.prepare(`INSERT INTO episodes (media_item_id, title, season_number, episode_number, air_date, overview)
     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(media_item_id, season_number, episode_number) DO UPDATE SET
     air_date = COALESCE(episodes.air_date, excluded.air_date), overview = COALESCE(episodes.overview, excluded.overview)`);
-  for (const season of (title?.seasons ?? []).filter((entry) => entry.seasonNumber > 0)) {
+  for (const season of (title?.seasons ?? []).filter((entry) => entry.seasonNumber > 0 && (!onlySeasons || onlySeasons.includes(entry.seasonNumber)))) {
     let episodes: Array<{ name: string; seasonNumber: number; episodeNumber: number; airDate?: string; overview?: string }> = [];
     if (integration("seerr").key) episodes = (await seerrSeason(tmdbId, season.seasonNumber)).episodes;
     else if (token) {

@@ -1,3 +1,4 @@
+import { genreNames } from "../shared/genres";
 import type { DiscoveryData, DiscoveryItem, MediaKind } from "../shared/types";
 import { fetchJson } from "./http";
 
@@ -14,6 +15,7 @@ interface TmdbItem {
   poster_path: string | null;
   backdrop_path: string | null;
   vote_average: number;
+  genre_ids?: number[]; popularity?: number;
   media_type?: string;
 }
 export async function searchTmdb(token: string, query: string): Promise<DiscoveryItem[]> {
@@ -27,6 +29,7 @@ interface TmdbPage {
 
 export function mapItem(item: TmdbItem, kind: "series" | "movie"): DiscoveryItem {
   return {
+    genres: genreNames(item.genre_ids), popularity: item.popularity ?? null,
     id: item.id,
     kind,
     title: item.title ?? item.name ?? "Untitled",

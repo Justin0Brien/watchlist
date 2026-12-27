@@ -1,3 +1,5 @@
+import { useAppearance } from "./appearance";
+import { ActivitySync } from "./ActivitySync";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CalendarDays, Compass, Home, LibraryBig, LoaderCircle, Menu, Settings, X } from "lucide-react";
 import { api, errorMessage } from "./api";
@@ -36,6 +38,7 @@ function useLocation() {
 }
 
 export function App() {
+  useAppearance();
   const [location, navigate] = useLocation();
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null);
@@ -63,6 +66,7 @@ export function App() {
 
   const { path, search } = location;
   return <TitleContext.Provider value={setTitle}>
+    <ActivitySync/>
     <Shell path={path} navigate={navigate}>
       {path === "/library" ? <LibraryPage search={search} navigate={navigate} />
         : path === "/calendar" ? <CalendarPage />
@@ -70,7 +74,7 @@ export function App() {
             : path === "/settings" ? <SettingsPage initial={bootstrap.settings} onSave={(settings) => setBootstrap({ ...bootstrap, settings })} />
               : <HomePage initial={bootstrap.dashboard} navigate={navigate} />}
     </Shell>
-    {title && <TitleDialog key={`${title.kind}-${title.id}-${title.library}`} {...title} onClose={() => setTitle(null)} />}
+    {title && <TitleDialog key={`${title.kind}-${title.id}-${title.library}`} {...title} inline onClose={() => setTitle(null)} />}
     <ToastHost />
   </TitleContext.Provider>;
 }
@@ -103,7 +107,7 @@ function Shell({ path, navigate, children }: { path: string; navigate: Navigate;
         {navigation.map(([href, label, Icon]) => <NavLink key={href} to={href} label={label} navigate={navigate} active={path === href} onNavigate={() => setMenu(false)}><Icon size={20} /><span>{label}</span></NavLink>)}
       </nav>
       <div className="sidebar-spacer" />
-      <div className="main-nav"><NavLink to="/settings" label="Settings" navigate={navigate} active={path === "/settings"} onNavigate={() => setMenu(false)}><Settings size={20} /><span>Settings</span></NavLink></div>
+
     </aside>
     {menu && <button className="scrim" onClick={() => setMenu(false)} aria-label="Close menu" />}
     <div className="main-column">

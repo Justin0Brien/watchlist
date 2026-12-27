@@ -1,9 +1,9 @@
+import { MediaGrid } from "./MediaGrid";
 import { cachedTitle, fetchTitle, clearTitlePrefetch } from "./title-prefetch";
 import { CreditsPanel, EpisodeInformation } from "./credits";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bookmark, BookmarkCheck, Check, ChevronDown, EyeOff, ExternalLink, Plus, RotateCcw, X } from "lucide-react";
 import { api, errorMessage, send } from "./api";
-import { DiscoveryCard } from "./tiles";
 import { showToast, ToastHost } from "./toast";
 import {
   Chip, discoverChanged, episodeCode, formatDate, formatTime, historyChanged, InlineError, LoadingBlock, Toggle, useHistoryChanged,
@@ -76,7 +76,7 @@ export function TitleDialog({ kind, id, library, onClose, inline = false, previe
         {local?.historyOnly && <p className="detail-note">Not in your library any more. It is kept here because you have watched it.</p>}
         {data.tagline && <p className="muted"><em>{data.tagline}</em></p>}
         {data.overview && <p className="detail-overview">{data.overview}</p>}
-        <Facts data={data} />
+        <Facts data={{...data,awardTags:[...new Set([...data.awardTags,...(preview?.awardTags??[])])]}} />
         {tmdbKind && data.tmdbId && <CreditsPanel key={`${tmdbKind}-${data.tmdbId}`} kind={tmdbKind} id={data.tmdbId} />}
 
         {data.kind === "series" && local && data.episodes.length > 0 && <SeriesProgress item={local} episodes={data.episodes} busy={busy} run={run} />}
@@ -446,6 +446,6 @@ function CollectionStrip({ collection, currentTmdbId }: { collection: { name: st
     <div className="section-row"><h3>{collection.name}</h3>
       {!details && <button className="text-button" disabled={loading} onClick={() => void load()}>{loading ? "Loading…" : "Show the films"}</button>}</div>
     {error && <InlineError message={error} />}
-    {details && <div className="tile-row small">{details.parts.filter((part) => part.id !== currentTmdbId).map((part) => <DiscoveryCard key={part.id} item={part} />)}</div>}
+    {details && <MediaGrid items={details.parts.filter(part=>part.id!==currentTmdbId)}/>}
   </section>;
 }

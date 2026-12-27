@@ -1,3 +1,4 @@
+import { awardDiscovery } from "./award-discovery";
 import { cachedDiscovery } from "./discovery-cache";
 import { discoveryOverview, discoveryBrowse, discoveryPersonal } from "./discovery-feed";
 import { titleCredits, episodeDetails, personDetails } from "./people";
@@ -10,10 +11,10 @@ import { searchTmdb } from "./tmdb";
 import { testJellyfin, proxyJellyfinImage } from "./jellyfin";
 import { getDashboard, getLastSync, getMedia, listCalendar, listMedia, updateMedia } from "./repository";
 import { getPrivateSettings, getPublicSettings, setSetting } from "./settings";
-import { isSyncing, startSync } from "./sync";
+import { isSyncing, startSync, syncOnActivity } from "./sync";
 import { collectionDetails, recordExternalWatched, setDiscoverHidden, titleDetails, trackExternal } from "./details";
 import { integration, publicIntegrations, saveIntegration, services, syncArrStatus, testIntegrations } from "./integrations";
-import { importNetflix, listNetflixHistory, netflixSummary } from "./netflix";
+import { importNetflix, listNetflixHistory, netflixSummary, resolveNetflixHistory, netflixResolving } from "./netflix";
 import { refreshRequestCache, searchSeerr } from "./seerr";
 import { restoreHistory, setEpisodesWatched, setFilmWatched } from "./history";
 import {
@@ -83,12 +84,13 @@ api.post("/integrations/refresh", handle(async (_request, response) => {
   response.json(results);
 }));
 
-api.get("/history/netflix", (_request, response) => response.json({ ...netflixSummary(), entries: listNetflixHistory() }));
+api.get("/history/netflix", (_request, response) => response.json({ ...netflixSummary(), entries: listNetflixHistory(), resolving: netflixResolving() }));
 api.post("/history/netflix", (request, response) => {
   try {
     const parsed = z.object({ csv: z.string().min(1), dateOrder: z.enum(["auto", "mdy", "dmy"]).optional() }).safeParse(request.body);
     if (!parsed.success) return response.status(400).json({ error: "CSV text and a valid date format are required" });
     response.json(importNetflix(parsed.data.csv, parsed.data.dateOrder));
+    void resolveNetflixHistory().catch(console.error);
   } catch (error) { response.status(400).json({ error: error instanceof Error ? error.message : "Netflix import failed" }); }
 });
 
@@ -269,6 +271,7 @@ api.post("/settings/test-jellyfin", handle(async (request, response) => {
   response.json({ ok: true, ...(await testJellyfin({ url: parsed.data.url, apiKey, userId: parsed.data.userId })) });
 }));
 
+api.post("/sync/activity", (_request, response) => { response.json(syncOnActivity()); });
 api.post("/sync", (_request, response) => {
   const sync = startSync();
   sync.promise.catch(console.error);
@@ -276,6 +279,10 @@ api.post("/sync", (_request, response) => {
 });
 api.get("/sync/status", (_request, response) => response.json({ syncing: isSyncing(), lastSync: getLastSync() }));
 
+api.get("/discover/awards/:category", handle(async (request,response)=>{
+  const category=parse(z.enum(["best-picture","oscar","bafta","emmy","golden-globe"]),request.params.category);
+  response.json(await awardDiscovery(category));
+}));
 api.get("/discover", handle(async (_request, response) => { response.json(await discoveryOverview()); }));
 api.get("/discover/browse", handle(async (request, response) => {
   const options = parse(z.object({

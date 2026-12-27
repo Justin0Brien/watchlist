@@ -1,10 +1,9 @@
+import { MediaSection } from "../MediaGrid";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { api, errorMessage } from "../api";
-import { markEpisode } from "../watch";
-import { showToast } from "../toast";
-import { EmptyState, formatTime, InlineError, LoadingBlock, localDay, Poster, relativeDate, useHistoryChanged, useOpenTitle, useStoredState } from "../ui";
-import { canWatch, sessionGroup } from "../../shared/media";
+import { EmptyState, formatTime, InlineError, LoadingBlock, localDay, relativeDate, useHistoryChanged, useStoredState } from "../ui";
+import { sessionGroup } from "../../shared/media";
 import type { CalendarEntry } from "../../shared/types";
 
 type View = "agenda" | "week" | "month";
@@ -94,7 +93,7 @@ export function CalendarPage() {
         ? <div className="agenda">{[...byDay.entries()].map(([day, list]) => <DaySection key={day} day={day} entries={list} />)}</div>
         : <EmptyState icon={<CalendarDays />} title="Nothing coming up" text="New episodes of shows you're watching, sport sessions, and release dates of films you want to watch appear here." />
       : view === "week"
-        ? <div className="week-grid">{Array.from({ length: 7 }, (_, index) => ymd(addDays(start, index))).map((day) => <DayColumn key={day} day={day} entries={byDay.get(day) ?? []} />)}</div>
+        ? <div className="week-sections">{Array.from({ length: 7 }, (_, index) => ymd(addDays(start, index))).map((day) => <DaySection key={day} day={day} entries={byDay.get(day) ?? []} />)}</div>
         : <>
           <MonthGrid start={start} end={end} month={anchor.getMonth()} byDay={byDay} selected={selected} onSelect={setSelected} />
           {byDay.get(selected)?.length ? <DaySection day={selected} entries={byDay.get(selected)!} /> : <p className="result-line">Nothing on {fromDay(selected).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}.</p>}
@@ -103,58 +102,7 @@ export function CalendarPage() {
 }
 
 function DaySection({ day, entries }: { day: string; entries: CalendarEntry[] }) {
-  const date = fromDay(day);
-  const relative = relativeDate(day);
-  return <section className="calendar-day">
-    <div className="calendar-date">
-      <strong>{date.toLocaleDateString(undefined, { day: "numeric" })}</strong>
-      <span>{date.toLocaleDateString(undefined, { weekday: "long" })}, {date.toLocaleDateString(undefined, { month: "long" })}{/^(today|tomorrow|yesterday)$/.test(relative) ? ` · ${relative}` : ""}</span>
-    </div>
-    <div className="day-entries">{entries.map((entry) => <EntryRow key={entry.key} entry={entry} />)}</div>
-  </section>;
-}
-
-function EntryRow({ entry }: { entry: CalendarEntry }) {
-  const open = useOpenTitle();
-  const [busy, setBusy] = useState(false);
-  const episode = entry.episode;
-  const watchable = episode && canWatch(episode);
-  const time = formatTime(entry.timestamp);
-  const toggleWatched = async () => {
-    if (!episode) return;
-    setBusy(true);
-    try { await markEpisode(episode, !episode.watched, entry.type === "sport"); }
-    catch (reason) { showToast({ message: errorMessage(reason), tone: "error" }); }
-    finally { setBusy(false); }
-  };
-  return <article className={`entry-row type-${entry.type} ${episode?.watched ? "watched" : ""}`}>
-    <button className="entry-open" onClick={() => open({ kind: entry.show.kind, id: entry.show.id, library: true })}>
-      <Poster item={entry.show} />
-      <div className="entry-copy">
-        <p className="kicker">{entry.type === "film" ? "Film" : entry.title}</p>
-        <h3>{entry.type === "film" ? entry.title : entry.type === "sport" ? entry.subtitle : episode?.title || entry.subtitle}</h3>
-        <p>{[entry.type === "film" ? entry.subtitle : entry.type === "sport" ? episode?.venue : entry.subtitle.split(" · ")[0], time].filter(Boolean).join(" · ")}</p>
-      </div>
-    </button>
-    {watchable && <div className="entry-meta">
-      <button className={`check-button ${episode.watched ? "on" : ""}`} disabled={busy} onClick={() => void toggleWatched()} aria-pressed={episode.watched}
-        aria-label={episode.watched ? "Watched; mark not watched" : "Mark watched"}><Check size={15} /><span className="label">{episode.watched ? "Watched" : "Mark watched"}</span></button>
-    </div>}
-  </article>;
-}
-
-function DayColumn({ day, entries }: { day: string; entries: CalendarEntry[] }) {
-  const open = useOpenTitle();
-  const date = fromDay(day);
-  const isToday = day === ymd(today());
-  return <section className={`day-column ${isToday ? "today" : ""} ${entries.length ? "" : "empty"}`}>
-    <header><span>{date.toLocaleDateString(undefined, { weekday: "short" })}</span><strong>{date.getDate()}</strong></header>
-    {entries.map((entry) => <button key={entry.key} className={`mini-entry type-${entry.type} ${entry.episode?.watched ? "watched" : ""}`} onClick={() => open({ kind: entry.show.kind, id: entry.show.id, library: true })}>
-      <small>{formatTime(entry.timestamp) ?? (entry.type === "film" ? "Release" : "TBA")}</small>
-      <strong>{entry.type === "sport" ? entry.episode?.roundName ?? entry.title : entry.title}</strong>
-      <span>{entry.type === "sport" ? entry.episode?.sessionName : entry.subtitle.split(" · ")[0]}</span>
-    </button>)}
-  </section>;
+  return <MediaSection title={fromDay(day).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})} items={entries.map(entry=>({...entry.show,cardKey:entry.key,context:[entry.subtitle,formatTime(entry.timestamp),entry.episode?.watched?"Watched":null].filter(Boolean).join(" · ")}))}/>;
 }
 
 function MonthGrid({ start, end, month, byDay, selected, onSelect }: {

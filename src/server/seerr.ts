@@ -1,3 +1,4 @@
+import { genreNames } from "../shared/genres";
 import { rememberDiscovery } from "./discovery-cache";
 import { serviceJson, serviceSend, cachedAvailability } from "./integrations";
 import type { Availability, DiscoveryData, DiscoveryItem } from "../shared/types";
@@ -36,6 +37,7 @@ export interface SeerrTitle {
   voteAverage?: number; voteCount?: number; video?: boolean; status?: string; originCountry?: string[]; inProduction?: boolean; originalLanguage?: string;
   genres?: Array<{ id?: number; name: string }>;
   seasons?: Array<{ seasonNumber: number; name: string; episodeCount?: number; airDate?: string | null }>;
+  numberOfSeasons?: number; numberOfEpisodes?: number; popularity?: number; genreIds?: number[];
   runtime?: number; episodeRunTime?: number[]; tagline?: string; productionCompanies?: Array<{ name: string }>;
   credits?: { cast?: Array<{ name: string }> };
   externalIds?: { tvdbId?: number; imdbId?: string };
@@ -161,6 +163,7 @@ export function availabilityOf(item: SeerrTitle, kind: TitleKind): Availability 
 
 export function mapSeerrItem(item: SeerrTitle, kind: TitleKind): DiscoveryItem {
   return {
+    genres: item.genres?.map(genre=>genre.name) ?? genreNames(item.genreIds), popularity: item.popularity ?? null,
     id: item.id, kind, title: item.title || item.name || "Untitled", overview: item.overview || "",
     date: item.releaseDate || item.firstAirDate || null,
     imageUrl: item.posterPath ? `https://image.tmdb.org/t/p/w500${item.posterPath}` : null,

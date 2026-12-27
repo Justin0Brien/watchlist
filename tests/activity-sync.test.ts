@@ -1,0 +1,43 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { beforeAll, beforeEach, afterAll, expect, it, vi } from "vitest";
+const state = vi.hoisted(() => ({ configured: true }));
+vi.mock("../src/server/settings", () => ({ getPrivateSettings: () => ({ configured: state.configured, jellyfinUrl: "http://test", jellyfinApiKey: "test", jellyfinUserId: "test" }), getSetting: () => "" }));
+vi.mock("../src/server/integrations", () => ({ integration: () => ({ key: null }), syncArrStatus: async () => {}, cachedAvailability: () => undefined }));
+vi.mock("../src/server/jellyfin", () => ({ fetchJellyfinLibrary: vi.fn() }));
+vi.mock("../src/server/netflix", () => ({ reconcileNetflix: () => {}, resolveNetflixHistory: async () => {} }));
+vi.mock("../src/server/sport", () => ({ syncSportarr: async () => "" }));
+vi.mock("../src/server/awards", () => ({ refreshAwards: async () => "" }));
+vi.mock("../src/server/discover", () => ({ clearDiscoveryCache: () => {}, refreshTmdbProfiles: async () => {} }));
+let db: typeof import("../src/server/db").db;
+let sync: typeof import("../src/server/sync");
+let close: () => void;
+let directory: string;
+let fetch: ReturnType<typeof vi.fn>;
+beforeAll(async () => {
+  directory = fs.mkdtempSync(path.join(os.tmpdir(), "watchlist-activity-"));
+  process.env.DATA_DIR = directory;
+  ({ db, closeDatabase: close } = await import("../src/server/db"));
+  sync = await import("../src/server/sync");
+  fetch = (await import("../src/server/jellyfin")).fetchJellyfinLibrary as any;
+});
+beforeEach(() => { db.exec("DELETE FROM sync_runs"); state.configured = true; fetch.mockReset(); });
+afterAll(() => { close(); fs.rmSync(directory, { recursive: true, force: true }); });
+it("does not start a sync without a configured library", () => { state.configured = false; expect(sync.syncOnActivity()).toEqual({ syncing: false }); expect(fetch).not.toHaveBeenCalled(); });
+it("does not sync again immediately after a recent successful sync", () => {
+  db.prepare("INSERT INTO sync_runs(status,finished_at) VALUES ('success',CURRENT_TIMESTAMP)").run();
+  expect(sync.syncOnActivity()).toEqual({ syncing: false }); expect(fetch).not.toHaveBeenCalled();
+});
+it("starts silently, coalesces active requests and enforces the activity cooldown", async () => {
+  let resolve!: (value: { items: []; collections: Map<string, never> }) => void;
+  fetch.mockImplementation(() => new Promise(done => { resolve = done; }));
+  expect(sync.syncOnActivity()).toEqual({ syncing: true });
+  expect(sync.syncOnActivity()).toEqual({ syncing: true });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  resolve({ items: [], collections: new Map<string, never>() });
+  await vi.waitFor(() => expect(sync.isSyncing()).toBe(false));
+  db.exec("DELETE FROM sync_runs");
+  expect(sync.syncOnActivity()).toEqual({ syncing: false });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

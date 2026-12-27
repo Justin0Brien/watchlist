@@ -1,3 +1,6 @@
+import { ThemedSelect } from "../ThemedSelect";
+import { useStoredState } from "../ui";
+import { applyAppearance } from "../appearance";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Clock3, Download, History, LoaderCircle, LockKeyhole, PlugZap, RefreshCw, ShieldCheck, Sparkles, Tv, Wand2 } from "lucide-react";
 import { api, errorMessage, send } from "../api";
@@ -7,6 +10,8 @@ import type { AutoRequestCandidate, JellyfinTestResult, PublicSettings } from ".
 export function SettingsPage({ initial, onSave }: { initial: PublicSettings; onSave: (settings: PublicSettings) => void }) {
   return <div className="page settings-page">
     <header className="page-header"><div><h1>Settings</h1><p className="page-description">Your watch history stays on this server.</p></div></header>
+    <AppearanceSettings/>
+    <SyncSettings/>
     <ServerConnections />
     <AutomaticRequests />
     <NetflixHistory />
@@ -18,7 +23,7 @@ export function SettingsPage({ initial, onSave }: { initial: PublicSettings; onS
     </SettingsSection>
     <SettingsSection icon={<ShieldCheck />} title="Privacy" description="What leaves this server">
       <ul className="plain-list">
-        <li>Your viewing history is never sent anywhere.</li>
+        <li>Viewing dates and personal history matches stay on this server. Unidentified Netflix title names are searched through your request service or TMDB to find their metadata.</li>
         <li>To find award winners, the IMDb ids of titles in your library are looked up on Wikidata and, if a key is set, OMDb.</li>
         <li>Discovery and search go through your request service or TMDB. Detailed credits and biographies send title, episode and person identifiers to TMDB; personal viewing matches are calculated locally.</li>
         <li>Before each database upgrade a backup is saved in the <code>backups</code> folder of your data directory.</li>
@@ -185,7 +190,7 @@ function NetflixHistory() {
     } catch (reason) { setMessage(`Import failed: ${errorMessage(reason)}`); }
     finally { setBusy(false); input.value = ""; }
   };
-  return <SettingsSection icon={<History />} title="Netflix viewing history" description={history ? `${history.total} entries · ${history.matched} matched to your shows and films` : "Import your viewing activity CSV"}>
+  return <SettingsSection icon={<History />} title="Netflix viewing history" description={history ? `${history.total} entries · ${history.matched} matched to exact episodes or films` : "Import your viewing activity CSV"}>
     <div className="form-grid">
       <Field label="CSV date format"><select value={dateOrder} disabled={busy} onChange={(event) => setDateOrder(event.target.value)}>
         <option value="auto">Automatic (Netflix uses month/day)</option><option value="mdy">Month / day / year</option><option value="dmy">Day / month / year</option>
@@ -272,4 +277,14 @@ function GeneralSettings({ initial, onSave }: { initial: PublicSettings; onSave:
     {message && <div className={`form-message ${message.ok ? "success" : ""}`} role="status">{message.text}</div>}
     <div className="save-bar"><p><LockKeyhole size={15} /> Keys are encrypted in your data directory.</p><button className="button primary" disabled={busy}>{busy && <LoaderCircle className="spin" />}Save settings</button></div>
   </form>;
+}
+
+function AppearanceSettings() {
+ const [appearance,setAppearance]=useStoredState("appearance","auto");
+ return <SettingsSection icon={<Sparkles/>} title="Appearance" description="Auto follows your device’s light or dark appearance"><ThemedSelect label="Colour theme" value={appearance} options={[{value:"auto",label:"Auto (device setting)"},{value:"light",label:"Light"},{value:"dark",label:"Dark"}]} onChange={value=>{setAppearance(value);applyAppearance();window.dispatchEvent(new Event("watchlist-appearance"));}}/></SettingsSection>;
+}
+function SyncSettings() {
+ const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");
+ useEffect(()=>{if(!busy)return;const timer=setInterval(()=>{void api<{syncing:boolean}>("/sync/status").then(status=>{if(!status.syncing){setBusy(false);setMessage("Sync finished. Viewing history and library refreshed.");historyChanged();}}).catch(reason=>{setBusy(false);setMessage(errorMessage(reason));});},5000);return()=>clearInterval(timer);},[busy]);
+ return <SettingsSection icon={<RefreshCw/>} title="Sync" description="Scheduled sync continues automatically. Activity also starts a background sync when the last attempt is at least ten minutes old."><button className="button secondary" disabled={busy} onClick={()=>{setBusy(true);void api("/sync",{method:"POST"}).then(()=>setMessage("Syncing in the background…")).catch(reason=>{setBusy(false);setMessage(errorMessage(reason));});}}>{busy?"Syncing…":"Sync now"}</button>{message&&<p role="status">{message}</p>}</SettingsSection>;
 }
