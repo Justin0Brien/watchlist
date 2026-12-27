@@ -14,7 +14,7 @@ import { getPrivateSettings, getPublicSettings, setSetting } from "./settings";
 import { isSyncing, startSync, syncOnActivity } from "./sync";
 import { collectionDetails, recordExternalWatched, setDiscoverHidden, titleDetails, trackExternal } from "./details";
 import { integration, publicIntegrations, saveIntegration, services, syncArrStatus, testIntegrations } from "./integrations";
-import { importNetflix, listNetflixHistory, netflixSummary, resolveNetflixHistory, netflixResolving } from "./netflix";
+import { identifyNetflix, importNetflix, listNetflixHistory, netflixSummary, resolveNetflixHistory, netflixResolving } from "./netflix";
 import { refreshRequestCache, searchSeerr } from "./seerr";
 import { restoreHistory, setEpisodesWatched, setFilmWatched } from "./history";
 import {
@@ -85,6 +85,11 @@ api.post("/integrations/refresh", handle(async (_request, response) => {
 }));
 
 api.get("/history/netflix", (_request, response) => response.json({ ...netflixSummary(), entries: listNetflixHistory(), resolving: netflixResolving() }));
+api.post("/history/netflix/:id/identify", handle(async (request, response) => {
+  const historyId = parse(positiveId, request.params.id);
+  const { kind, tmdbId } = parse(z.object({kind: titleKind, tmdbId: positiveId}), request.body);
+  response.json(await identifyNetflix(historyId, kind, tmdbId));
+}));
 api.post("/history/netflix", (request, response) => {
   try {
     const parsed = z.object({ csv: z.string().min(1), dateOrder: z.enum(["auto", "mdy", "dmy"]).optional() }).safeParse(request.body);

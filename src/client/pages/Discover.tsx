@@ -1,3 +1,4 @@
+import { NetflixIdentification } from "../netflix-identification";
 import { ThemedSelect } from "../ThemedSelect";
 import { MediaGrid } from "../MediaGrid";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -12,6 +13,8 @@ const keyOf = (item: { kind: string; id: number }) => `${item.kind}-${item.id}`;
 const unique = (items: DiscoveryItem[]) => [...new Map(items.map(item => [keyOf(item), item])).values()];
 
 export function DiscoverPage({ navigate }: { navigate: Navigate }) {
+  const [netflixId, setNetflixId] = useState(() => Number(new URLSearchParams(window.location.search).get("netflix")) || null);
+  const [identified, setIdentified] = useState(false);
   const [area, setArea] = useState("all");
   const [genres, setGenres] = useState<string[]>([]);
   const [genreMatch,setGenreMatch]=useState("any");
@@ -48,9 +51,18 @@ export function DiscoverPage({ navigate }: { navigate: Navigate }) {
   };
   const clearSearch = () => { searchVersion.current++; setQuery(""); setResults(null); setSearching(false); setSearchError(null); };
   if (data && !data.providerReady) return <div className="page"><section className="provider-cta"><Sparkles /><div><h2>Connect discovery</h2><p>Add your request service or TMDB token in Settings.</p><button className="button primary" onClick={() => navigate("/settings")}>Open settings</button></div></section></div>;
+  const completeIdentification = () => {
+    setNetflixId(null);
+    setIdentified(true);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("netflix");
+    navigate(url.pathname + url.search, { replace: true });
+  };
   const show = (value: string) => area === "all" || area === value;
   const browse = (kind: "series" | "movie", period: "released" | "upcoming", source?: number): BrowseOptions => ({ kind, period, sort, page: 1, ...(source ? { source } : {}) });
-  return <div className="page discover-page">
+  return <NetflixIdentification.Provider value={netflixId ? {id: netflixId, done: completeIdentification} : null}><div className="page discover-page">
+    {netflixId && <p role="status">Find the correct show or film, open its details, then choose “Use this title for Netflix history”.</p>}
+    {identified && <p role="status">Netflix history linked and title added to your library. <button className="text-button" onClick={() => navigate("/library")}>Return to Library</button></p>}
     <form className="discover-search" onSubmit={event => void search(event)}>
       <label className="search-box"><Search size={18} /><input aria-label="Search TV and films" placeholder="Search TV and films" value={query} onChange={event => setQuery(event.target.value)} />{query && <button type="button" className="icon-button" aria-label="Clear search" onClick={clearSearch}><X size={16} /></button>}</label>
       <button className="button secondary" disabled={searching}>{searching ? "Searching…" : "Search"}</button>
@@ -82,7 +94,7 @@ export function DiscoverPage({ navigate }: { navigate: Navigate }) {
       {error && <><InlineError message={`Trending lists: ${error}`} /><button className="text-button" onClick={loadOverview}>Retry trending lists</button></>}
     </>}
     <p className="attribution">Discovery data and images provided by TMDB. Watchlist is not endorsed or certified by TMDB.</p>
-  </div>;
+  </div></NetflixIdentification.Provider>;
 }
 
 function ExpandableSection({ title, items, options, endpoint, adjust }: { title: string; items?: DiscoveryItem[]; options?: BrowseOptions; endpoint?: string; adjust: (items: DiscoveryItem[]) => DiscoveryItem[] }) {

@@ -187,7 +187,16 @@ Import Netflix viewing-activity CSVs in **Settings → Netflix viewing history**
   identification section. Matching processes a bounded batch after import and
   during sync, with a one-day retry interval. It never guesses an ambiguous
   title or silently deletes viewing records.
-- Only exact title and episode matches update watched state.
+- Entries such as `Show: Episode name` can match without a season marker.
+  Full production titles (including films with colons) take precedence; a split
+  is accepted automatically only when the show and a unique episode are confirmed.
+- For unresolved entries, choose **Find this title in Discover**, open the correct
+  result, then choose **Use this title for Netflix history**. This adds the title
+  to the library and links related imported entries, preserving viewing dates and
+  rewatches without marking unrelated episodes watched. Existing exports do not
+  need to be imported again.
+- Only exact episode matches update episode watched state; manual identification
+  can retain a production-level viewing when the episode remains unknown.
 - The importer accepts:
   - quoted `Title,Date` files and ISO dates or `Start Time` exports;
   - comma, semicolon and tab separators;

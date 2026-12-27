@@ -1,7 +1,8 @@
+import { NetflixIdentification } from "./netflix-identification";
 import { MediaGrid } from "./MediaGrid";
 import { cachedTitle, fetchTitle, clearTitlePrefetch } from "./title-prefetch";
 import { CreditsPanel, EpisodeInformation } from "./credits";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bookmark, BookmarkCheck, Check, ChevronDown, EyeOff, ExternalLink, Plus, RotateCcw, X } from "lucide-react";
 import { api, errorMessage, send } from "./api";
 import { showToast, ToastHost } from "./toast";
@@ -15,6 +16,7 @@ import type { CollectionDetails, DiscoveryItem, EpisodeSummary, LibraryItem, Med
 type Run = (name: string, action: () => Promise<unknown>) => Promise<void>;
 
 export function TitleDialog({ kind, id, library, onClose, inline = false, preview }: { kind: MediaKind; id: number; library: boolean; onClose: () => void; inline?: boolean; preview?: DiscoveryItem }) {
+  const identification = useContext(NetflixIdentification);
   const dialog = useRef<HTMLDialogElement>(null);
   const [data, setData] = useState<TitleDetails | null>(() => cachedTitle(kind, id, library));
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +68,14 @@ export function TitleDialog({ kind, id, library, onClose, inline = false, previe
           </div>
         </header>
 
+        {identification && tmdbKind && data.tmdbId && <section className="dialog-section">
+          <p>Connect the imported Netflix record to <strong>{data.title}</strong>. This keeps its original viewing dates and matches episodes where possible.</p>
+          <button className="button primary" disabled={Boolean(busy)} onClick={() => void run("identify", async () => {
+            const result = await send<{item: LibraryItem}>(`/history/netflix/${identification.id}/identify`, "POST", {kind: tmdbKind, tmdbId: data.tmdbId});
+            clearTitlePrefetch(); adopt(result.item); historyChanged();
+            identification.done();
+          })}>Use this title for Netflix history</button>
+        </section>}
         <div className="status-row">
           {data.kind === "movie"
             ? <FilmActions data={data} busy={busy} run={run} adopt={adopt} />

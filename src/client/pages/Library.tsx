@@ -1,3 +1,4 @@
+import { netflixSearchTitle } from "../../shared/netflix-title";
 import { MediaSection } from "../MediaGrid";
 import { ThemedSelect } from "../ThemedSelect";
 import { matchFilterTags, toggleFilterTag, normaliseFilterTags } from "../../shared/filters";
@@ -89,7 +90,7 @@ export function LibraryPage({ search, navigate }: { search: string; navigate: Na
   const [items, setItems] = useState<{ section: Section; items: LibraryItem[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resolving,setResolving]=useState(false);
-  const [unmatched, setUnmatched] = useState<Array<{title:string;watchedOn:string;mediaId:number|null}>>([]);
+  const [unmatched, setUnmatched] = useState<Array<{id:number;title:string;watchedOn:string;mediaId:number|null}>>([]);
 
   const update = useCallback((change: (next: URLSearchParams) => void, push = false) => {
     const next = new URLSearchParams(window.location.search);
@@ -104,7 +105,7 @@ export function LibraryPage({ search, navigate }: { search: string; navigate: Na
   }, [section, urlSection, update, setStoredSection]);
 
   const load = useCallback(() => {
-    void api<{resolving?:boolean;entries:Array<{title:string;watchedOn:string;mediaId:number|null}>}>("/history/netflix").then(history=>{setUnmatched(history.entries.filter(entry=>entry.mediaId===null));setResolving(Boolean(history.resolving));}).catch(()=>{});
+    void api<{resolving?:boolean;entries:Array<{id:number;title:string;watchedOn:string;mediaId:number|null}>}>("/history/netflix").then(history=>{setUnmatched(history.entries.filter(entry=>entry.mediaId===null));setResolving(Boolean(history.resolving));}).catch(()=>{});
     void api<LibraryItem[]>(`/library?section=${section}`)
       .then((list) => { setItems({ section, items: list }); setError(null); })
       .catch((reason) => setError(errorMessage(reason)));
@@ -195,7 +196,7 @@ export function LibraryPage({ search, navigate }: { search: string; navigate: Na
     </div></details>}
 
     {resolving&&<p className="muted small" role="status">Identifying Netflix viewing history in the background. New matches will appear here automatically.</p>}
-    {section!=="sport"&&unmatched.length>0&&<details className="media-section"><summary>Netflix history awaiting identification ({new Set(unmatched.map(entry=>entry.title)).size} titles)</summary><p className="muted">These viewing records are retained. Background matching adds confirmed shows and films to your library; ambiguous titles stay here rather than being guessed.</p><ul className="person-history">{[...new Map(unmatched.map(entry=>[entry.title,entry])).values()].slice(0,50).map(entry=><li key={entry.title}><strong>{entry.title}</strong><small>Watched {entry.watchedOn}</small><button className="text-button" onClick={()=>navigate(`/discover?q=${encodeURIComponent(entry.title)}`)}>Find this title in Discover</button></li>)}</ul>{unmatched.length>50&&<p className="muted">Showing the first 50 unmatched viewing records. The full export remains in Settings.</p>}</details>}
+    {section!=="sport"&&unmatched.length>0&&<details className="media-section"><summary>Netflix history awaiting identification ({new Set(unmatched.map(entry=>entry.title)).size} titles)</summary><p className="muted">These viewing records are retained. Background matching adds confirmed shows and films to your library; ambiguous titles stay here rather than being guessed.</p><ul className="person-history">{[...new Map(unmatched.map(entry=>[entry.title,entry])).values()].slice(0,50).map(entry=><li key={entry.title}><strong>{entry.title}</strong><small>Watched {entry.watchedOn}</small><button className="text-button" onClick={()=>navigate(`/discover?q=${encodeURIComponent(netflixSearchTitle(entry.title))}&netflix=${entry.id}`)}>Find this title in Discover</button></li>)}</ul>{unmatched.length>50&&<p className="muted">Showing the first 50 unmatched viewing records. The full export remains in Settings.</p>}</details>}
     {error ? <InlineError message={error} /> : !all ? <LoadingBlock /> : <>
       <div className="result-line">
         <span>{visible.length} {visible.length === 1 ? noun : nouns}{filtering && ` of ${base.length}`}</span>
