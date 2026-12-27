@@ -18,7 +18,7 @@ import http.client
 def call(method, *args, job=False):
     command = ["/usr/bin/midclt", "call"]
     if job:
-        command.append("-job")
+        command.append("-j")
     command.extend([method, *(json.dumps(arg) for arg in args)])
     result = subprocess.run(command, check=True, capture_output=True, text=True,
                             timeout=1800 if job else 180)

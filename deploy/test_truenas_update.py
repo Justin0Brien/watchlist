@@ -12,6 +12,21 @@ IMAGE = {"repo_tags": APP["active_workloads"]["images"], "repo_digests": ["ghcr.
 
 
 class UpdaterTests(unittest.TestCase):
+    @patch.object(updater.subprocess, "run")
+    def test_midclt_job_uses_truenas_25_04_option(self, run):
+        run.return_value.stdout = "null\n"
+        self.assertIsNone(updater.call("app.pull_images", "watchlist", {"redeploy": True}, job=True))
+        run.assert_called_once_with(
+            ["/usr/bin/midclt", "call", "-j", "app.pull_images", '"watchlist"', '{"redeploy": true}'],
+            check=True, capture_output=True, text=True, timeout=1800,
+        )
+
+    @patch.object(updater.subprocess, "run")
+    def test_midclt_regular_call_has_no_job_option(self, run):
+        run.return_value.stdout = '{"state":"RUNNING"}\n'
+        self.assertEqual(updater.call("app.get_instance", "watchlist"), {"state": "RUNNING"})
+        self.assertEqual(run.call_args.args[0], ["/usr/bin/midclt", "call", "app.get_instance", '"watchlist"'])
+
     @patch.object(updater, "call")
     def test_stopped_app_is_untouched(self, call):
         call.return_value = {"state": "STOPPED"}
